@@ -1,0 +1,30 @@
+appId: com.sms.desktop
+productName: School Management System
+copyright: Copyright © 2026 School Management System
+directories:
+  output: release
+  buildResources: assets
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+win:
+  target:
+    - nsis
+    - portable
+  artifactName: "${productName}-${version}-win-${arch}.${ext}"
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+mac:
+  category: public.app-category.education
+  target:
+    - dmg
+    - zip
+linux:
+  category: Education
+  target:
+    - AppImage
+    - deb

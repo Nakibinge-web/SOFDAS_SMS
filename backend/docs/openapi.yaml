@@ -1,0 +1,202 @@
+openapi: 3.1.0
+info:
+  title: Cross-Platform School Management System (SMS) API
+  version: 1.0.0
+  description: >
+    Centralized versioned REST API (/api/v1) shared by Web (React + Vite),
+    Desktop (Electron + React), and Android Mobile (React Native + Expo) clients.
+    Authentication uses Laravel Sanctum Bearer tokens.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development Server
+  - url: http://10.0.2.2:8000/api/v1
+    description: Android Emulator Localhost Bridge
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: SanctumToken
+  schemas:
+    ApiSuccess:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data: {}
+        meta:
+          type: object
+          properties:
+            current_page: { type: integer }
+            last_page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+    ApiError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+security:
+  - BearerAuth: []
+paths:
+  /health:
+    get:
+      summary: API health check
+      security: []
+      responses:
+        '200': { description: API healthy }
+  /auth/login:
+    post:
+      summary: Authenticate user and issue Sanctum bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                device_name: { type: string, example: web }
+      responses:
+        '200': { description: Authenticated user and token }
+        '422': { description: Invalid credentials }
+  /auth/logout:
+    post:
+      summary: Revoke current bearer token
+      responses:
+        '200': { description: Logged out }
+  /auth/forgot-password:
+    post:
+      summary: Request password reset token
+      security: []
+      responses:
+        '200': { description: Reset token issued }
+  /auth/reset-password:
+    post:
+      summary: Reset password using token
+      security: []
+      responses:
+        '200': { description: Password reset }
+  /auth/me:
+    get:
+      summary: Get authenticated user, roles, and permissions
+      responses:
+        '200': { description: User profile }
+  /auth/profile:
+    put:
+      summary: Update authenticated user profile
+      responses:
+        '200': { description: Profile updated }
+  /auth/change-password:
+    put:
+      summary: Change authenticated user password
+      responses:
+        '200': { description: Password updated }
+  /users:
+    get: { summary: List paginated users }
+    post: { summary: Create user with roles }
+  /users/roles:
+    get: { summary: List system roles and permissions }
+  /students:
+    get: { summary: List/filter/search students (RBAC-scoped) }
+    post: { summary: Register student with auto admission number }
+  /students/import-csv:
+    post: { summary: Bulk import students from CSV file }
+  /students/{student}:
+    get: { summary: View student profile }
+    put: { summary: Update student information }
+    delete: { summary: Deactivate or soft-delete student }
+  /students/{student}/photo:
+    post: { summary: Upload student profile photo (multipart/form-data) }
+  /students/{student}/academic-history:
+    get: { summary: View enrollments, attendance summary, and exam history }
+  /parents:
+    get: { summary: List guardians }
+    post: { summary: Create guardian }
+  /staff:
+    get: { summary: List staff members }
+    post: { summary: Register staff member with user account & roles }
+  /teachers:
+    get: { summary: List teachers with class/subject assignments }
+  /teachers/{teacher}/assignments:
+    get: { summary: View teacher assignments }
+    post: { summary: Assign teacher to class and subject }
+  /academic-years:
+    get: { summary: List academic years }
+    post: { summary: Create academic year }
+  /terms:
+    get: { summary: List academic terms }
+    post: { summary: Create academic term }
+  /classes:
+    get: { summary: List classes with streams and subjects }
+    post: { summary: Create class }
+  /subjects:
+    get: { summary: List subjects }
+    post: { summary: Create subject }
+  /attendance:
+    get: { summary: List/filter attendance records }
+    post: { summary: Record single or bulk daily attendance (deduplicated) }
+  /attendance/student/{student}:
+    get: { summary: Individual student attendance history }
+  /attendance/report:
+    get: { summary: Attendance statistics and class breakdown }
+  /fees/structures:
+    get: { summary: List fee structures }
+    post: { summary: Create fee structure }
+  /fees/assign:
+    post: { summary: Assign fee to class or individual student }
+  /fees/student-fees:
+    get: { summary: List student fee balances }
+  /fees/student/{student}:
+    get: { summary: Student fee ledger }
+  /payments:
+    get: { summary: List payments }
+    post: { summary: Record full or partial payment (BCMath transactional) }
+  /payments/{payment}/receipt:
+    get: { summary: Generate structured payment receipt }
+  /examinations:
+    get: { summary: List examinations }
+    post: { summary: Create examination }
+  /examinations/grading-scales:
+    get: { summary: List configurable grading scales }
+    post: { summary: Create grading scale with score bands }
+  /results:
+    get: { summary: List exam results }
+    post: { summary: Record student marks with auto-grading }
+  /results/report-card/{examination}/{student}:
+    get: { summary: Generate complete student report card with totals, average, grade, and rank }
+  /results/performance:
+    get: { summary: Performance analytics by class and subject }
+  /timetables/periods:
+    get: { summary: List school periods }
+    post: { summary: Create school period }
+  /timetables:
+    get: { summary: List timetable entries (RBAC-scoped) }
+    post: { summary: Schedule lesson (prevents teacher & class conflicts) }
+  /timetables/class/{schoolClass}:
+    get: { summary: View timetable by class }
+  /timetables/teacher/{teacher}:
+    get: { summary: View timetable by teacher }
+  /reports/dashboard:
+    get: { summary: Role-specific dashboard metrics for authenticated user }
+  /reports/attendance:
+    get: { summary: Attendance summary report }
+  /reports/fees:
+    get: { summary: Fee collection financial report }
+  /reports/audit-logs:
+    get: { summary: Administrative audit log trail }
