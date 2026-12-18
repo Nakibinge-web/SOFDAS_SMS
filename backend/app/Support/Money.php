@@ -14,7 +14,7 @@ final class Money
 
     public static function normalize(string|int|float $amount): string
     {
-        if (is_float($amount)) {
+        if (\is_float($amount)) {
             $raw = number_format($amount, self::SCALE, '.', '');
         } else {
             $raw = trim((string) $amount);
