@@ -25,7 +25,8 @@
     "lucide-react": "^1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router": "^8.5.5",
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -42,5 +43,9 @@
     "vite": "8.4.3",
     "vitest": "^5.1.2",
     "wait-on": "^8.0.3"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true,
+    "esbuild@0.28.2": true
   }
 }
