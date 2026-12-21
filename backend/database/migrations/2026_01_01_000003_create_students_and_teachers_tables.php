@@ -54,7 +54,7 @@ return new class extends Migration
             $table->string('guardian_relationship', 40)->nullable();
             $table->text('medical_notes')->nullable();
             $table->date('enrollment_date');
-            $table->string('status', 20)->default('active')->index(); // active, inactive, graduated, transferred, suspended
+            $table->string('status', 20)->default('active')->index(); // active, inactive, transferred, suspended
             $table->timestamps();
             $table->softDeletes();
         });

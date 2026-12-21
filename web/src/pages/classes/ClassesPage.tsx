@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Layers, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { classesApi } from '../../api/endpoints';
 import { extractApiError } from '../../api/client';
@@ -10,6 +10,96 @@ import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { EmptyState } from '../../components/EmptyState';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
+
+function InlineAddStreamForm({
+  onAdd,
+}: {
+  onAdd: (payload: { name: string; room?: string; capacity?: number }) => Promise<boolean>;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [name, setName] = useState('');
+  const [room, setRoom] = useState('');
+  const [capacity, setCapacity] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const { validate, resetValidation } = useJqueryValidation(formRef, {
+    rules: {
+      stream_name: { required: true, maxlength: 80 },
+      stream_room: { maxlength: 50 },
+      stream_capacity: { digits: true, min: 1, max: 500 },
+    },
+    messages: {
+      stream_name: { required: 'Enter a stream name.' },
+      stream_capacity: {
+        digits: 'Enter a whole number.',
+        min: 'Must be at least 1.',
+      },
+    },
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setSaving(true);
+    try {
+      const ok = await onAdd({
+        name: name.trim(),
+        room: room.trim() || undefined,
+        capacity: capacity ? Number(capacity) : undefined,
+      });
+      if (ok) {
+        setName('');
+        setRoom('');
+        setCapacity('');
+        resetValidation();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-wrap items-start gap-2 pt-1">
+      <div className="flex-1 min-w-[140px]">
+        <input
+          name="stream_name"
+          placeholder="Stream name (e.g. North)"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+        />
+      </div>
+      <div className="w-24">
+        <input
+          name="stream_room"
+          placeholder="Room"
+          value={room}
+          onChange={(e) => setRoom(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+        />
+      </div>
+      <div className="w-20">
+        <input
+          name="stream_capacity"
+          type="number"
+          min={1}
+          placeholder="Cap"
+          value={capacity}
+          onChange={(e) => setCapacity(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+        />
+      </div>
+      <button
+        type="submit"
+        disabled={saving}
+        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+      >
+        {saving ? '...' : '+ Stream'}
+      </button>
+    </form>
+  );
+}
 
 export function ClassesPage() {
   const { hasAnyPermission } = useAuth();
@@ -20,6 +110,7 @@ export function ClassesPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  const classFormRef = useRef<HTMLFormElement>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<SchoolClass | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<SchoolClass | null>(null);
@@ -32,7 +123,29 @@ export function ClassesPage() {
     description: '',
   });
 
-  const [streamDrafts, setStreamDrafts] = useState<Record<number, { name: string; room: string; capacity: string }>>({});
+  const { validate: validateClassForm } = useJqueryValidation(classFormRef, {
+    enabled: formOpen,
+    rules: {
+      name: { required: true, maxlength: 100 },
+      code: { required: true, codeFormat: true, maxlength: 30 },
+      level: { required: true, digits: true, min: 1, max: 20 },
+      capacity: { digits: true, min: 1, max: 500 },
+      description: { maxlength: 500 },
+    },
+    messages: {
+      name: { required: 'Please enter a class name.' },
+      code: { required: 'Please enter a class code.' },
+      level: {
+        required: 'Please enter a class level.',
+        digits: 'Level must be a positive whole number.',
+        min: 'Level must be at least 1.',
+      },
+      capacity: {
+        digits: 'Capacity must be a positive whole number.',
+        min: 'Capacity must be at least 1.',
+      },
+    },
+  });
 
   const loadClasses = useCallback(async () => {
     setLoading(true);
@@ -70,6 +183,7 @@ export function ClassesPage() {
 
   const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateClassForm()) return;
     setSubmitting(true);
     try {
       const payload = {
@@ -110,21 +224,18 @@ export function ClassesPage() {
     }
   };
 
-  const handleAddStream = async (classId: number) => {
-    const draft = streamDrafts[classId];
-    const name = draft?.name?.trim();
-    if (!name) return;
+  const handleAddStream = async (
+    classId: number,
+    payload: { name: string; room?: string; capacity?: number },
+  ): Promise<boolean> => {
     try {
-      await classesApi.addStream(classId, {
-        name,
-        room: draft?.room?.trim() || undefined,
-        capacity: draft?.capacity ? Number(draft.capacity) : undefined,
-      });
-      setStreamDrafts((prev) => ({ ...prev, [classId]: { name: '', room: '', capacity: '' } }));
-      toast.success(`Stream "${name}" added.`);
+      await classesApi.addStream(classId, payload);
+      toast.success(`Stream "${payload.name}" added.`);
       loadClasses();
+      return true;
     } catch (err) {
       toast.error(extractApiError(err));
+      return false;
     }
   };
 
@@ -165,9 +276,7 @@ export function ClassesPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {classes.map((cls) => {
-            const draft = streamDrafts[cls.id] ?? { name: '', room: '', capacity: '' };
-            return (
+          {classes.map((cls) => (
               <div key={cls.id} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
@@ -245,65 +354,38 @@ export function ClassesPage() {
                   )}
 
                   {canManage && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <input
-                        placeholder="Stream name (e.g. North)"
-                        value={draft.name}
-                        onChange={(e) => setStreamDrafts((p) => ({ ...p, [cls.id]: { ...draft, name: e.target.value } }))}
-                        className="flex-1 min-w-[140px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        placeholder="Room"
-                        value={draft.room}
-                        onChange={(e) => setStreamDrafts((p) => ({ ...p, [cls.id]: { ...draft, room: e.target.value } }))}
-                        className="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        type="number"
-                        min={1}
-                        placeholder="Cap"
-                        value={draft.capacity}
-                        onChange={(e) => setStreamDrafts((p) => ({ ...p, [cls.id]: { ...draft, capacity: e.target.value } }))}
-                        className="w-20 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddStream(cls.id)}
-                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                      >
-                        + Stream
-                      </button>
-                    </div>
+                    <InlineAddStreamForm
+                      onAdd={(payload) => handleAddStream(cls.id, payload)}
+                    />
                   )}
                 </div>
               </div>
-            );
-          })}
+          ))}
         </div>
       )}
 
       <Modal open={formOpen} title={editing ? 'Edit Class' : 'Create Class'} onClose={() => setFormOpen(false)} maxWidth="max-w-lg">
-        <form onSubmit={handleSaveClass} className="space-y-4">
+        <form ref={classFormRef} onSubmit={handleSaveClass} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Class Name *</label>
-              <input required value={classForm.name} onChange={(e) => setClassForm({ ...classForm, name: e.target.value })} placeholder="e.g. Grade 3 or Senior 2" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="class-name" className="block text-xs font-medium text-slate-700 mb-1">Class Name *</label>
+              <input id="class-name" name="name" value={classForm.name} onChange={(e) => setClassForm({ ...classForm, name: e.target.value })} placeholder="e.g. Grade 3 or Senior 2" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Code *</label>
-              <input required value={classForm.code} onChange={(e) => setClassForm({ ...classForm, code: e.target.value })} placeholder="e.g. G3" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="class-code" className="block text-xs font-medium text-slate-700 mb-1">Code *</label>
+              <input id="class-code" name="code" value={classForm.code} onChange={(e) => setClassForm({ ...classForm, code: e.target.value })} placeholder="e.g. G3" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Level</label>
-              <input type="number" min={1} value={classForm.level} onChange={(e) => setClassForm({ ...classForm, level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="class-level" className="block text-xs font-medium text-slate-700 mb-1">Level *</label>
+              <input id="class-level" name="level" type="number" min={1} value={classForm.level} onChange={(e) => setClassForm({ ...classForm, level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Capacity</label>
-              <input type="number" min={1} value={classForm.capacity} onChange={(e) => setClassForm({ ...classForm, capacity: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="class-capacity" className="block text-xs font-medium text-slate-700 mb-1">Capacity</label>
+              <input id="class-capacity" name="capacity" type="number" min={1} value={classForm.capacity} onChange={(e) => setClassForm({ ...classForm, capacity: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
-              <textarea rows={2} value={classForm.description} onChange={(e) => setClassForm({ ...classForm, description: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="class-description" className="block text-xs font-medium text-slate-700 mb-1">Description</label>
+              <textarea id="class-description" name="description" rows={2} value={classForm.description} onChange={(e) => setClassForm({ ...classForm, description: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
           </div>
           <div className="flex justify-end gap-2">

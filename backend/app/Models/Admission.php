@@ -34,6 +34,7 @@ class Admission extends Model
         'admission_date',
         'status',
         'remarks',
+        'documents',
         'processed_by',
     ];
 
@@ -43,6 +44,7 @@ class Admission extends Model
             'date_of_birth' => 'date',
             'application_date' => 'date',
             'admission_date' => 'date',
+            'documents' => 'array',
         ];
     }
 

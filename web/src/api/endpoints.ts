@@ -1,12 +1,21 @@
 import { apiClient } from './client';
 import type {
+  AcademicStructureOverview,
+  AcademicTerm,
+  AcademicYear,
   Admission,
   ApiResponse,
   AttendanceRecord,
+  Examination,
+  ExamResult,
+  GradingScale,
+  PerformanceReport,
+  ReportCardData,
   Role,
   SchoolClass,
   Staff,
   Student,
+  StudentAcademicHistoryResponse,
   Subject,
   Teacher,
   User,
@@ -54,20 +63,38 @@ export const studentsApi = {
       { headers: { 'Content-Type': 'multipart/form-data' } }
     );
   },
-  academicHistory: (id: number) => apiClient.get<ApiResponse<any>>(`/students/${id}/academic-history`),
+  academicHistory: (id: number) =>
+    apiClient.get<ApiResponse<StudentAcademicHistoryResponse>>(`/students/${id}/academic-history`),
 };
 
 export const staffApi = {
   list: (params?: Record<string, any>) => apiClient.get<ApiResponse<Staff[]>>('/staff', { params }),
+  get: (id: number) => apiClient.get<ApiResponse<Staff>>(`/staff/${id}`),
   create: (payload: Record<string, any>) => apiClient.post<ApiResponse<Staff>>('/staff', payload),
   update: (id: number, payload: Record<string, any>) => apiClient.put<ApiResponse<Staff>>(`/staff/${id}`, payload),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/staff/${id}`),
   toggleStatus: (id: number) => apiClient.patch<ApiResponse<Staff>>(`/staff/${id}/toggle-status`),
   teachers: (params?: Record<string, any>) => apiClient.get<ApiResponse<Teacher[]>>('/teachers', { params }),
-  assignStream: (teacherId: number, payload: { stream_id: number; is_class_teacher?: boolean; academic_year?: string }) =>
+  getTeacher: (id: number) => apiClient.get<ApiResponse<Teacher>>(`/teachers/${id}`),
+  updateTeacher: (id: number, payload: Record<string, any>) => apiClient.put<ApiResponse<Teacher>>(`/teachers/${id}`, payload),
+  removeTeacher: (id: number) => apiClient.delete<ApiResponse<null>>(`/teachers/${id}`),
+  syncAssignments: (
+    teacherId: number,
+    payload: {
+      stream_ids?: number[];
+      class_ids?: number[];
+      class_teacher_stream_ids?: number[];
+      subject_ids?: number[];
+      primary_subject_ids?: number[];
+      academic_year?: string;
+      mode?: 'sync' | 'attach';
+    }
+  ) => apiClient.put<ApiResponse<Teacher>>(`/teachers/${teacherId}/assignments`, payload),
+  assignStream: (teacherId: number, payload: { stream_id?: number; stream_ids?: number[]; is_class_teacher?: boolean; academic_year?: string }) =>
     apiClient.post<ApiResponse<Teacher>>(`/teachers/${teacherId}/streams`, payload),
   removeStream: (teacherId: number, streamId: number) =>
     apiClient.delete<ApiResponse<null>>(`/teachers/${teacherId}/streams/${streamId}`),
-  assignSubject: (teacherId: number, payload: { subject_id: number; is_primary?: boolean }) =>
+  assignSubject: (teacherId: number, payload: { subject_id?: number; subject_ids?: number[]; is_primary?: boolean }) =>
     apiClient.post<ApiResponse<Teacher>>(`/teachers/${teacherId}/subjects`, payload),
   removeSubject: (teacherId: number, subjectId: number) =>
     apiClient.delete<ApiResponse<null>>(`/teachers/${teacherId}/subjects/${subjectId}`),
@@ -101,12 +128,169 @@ export const attendanceApi = {
 
 export const admissionsApi = {
   list: (params?: Record<string, any>) => apiClient.get<ApiResponse<Admission[]>>('/admissions', { params }),
+  pendingCount: () => apiClient.get<ApiResponse<{ pending_count: number }>>('/admissions/pending-count'),
   get: (id: number) => apiClient.get<ApiResponse<Admission>>(`/admissions/${id}`),
+  getDocumentBlob: (id: number, index: number, download = false) =>
+    apiClient.get<Blob>(`/admissions/${id}/documents/${index}`, {
+      params: download ? { download: 1 } : undefined,
+      responseType: 'blob',
+    }),
   create: (payload: Record<string, any>) => apiClient.post<ApiResponse<Admission>>('/admissions', payload),
   update: (id: number, payload: Record<string, any>) => apiClient.put<ApiResponse<Admission>>(`/admissions/${id}`, payload),
   enroll: (id: number, payload?: { stream_id?: number | null; create_user_account?: boolean; remarks?: string }) =>
     apiClient.post<ApiResponse<Admission>>(`/admissions/${id}/enroll`, payload ?? {}),
   remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/admissions/${id}`),
+};
+
+export const portalApi = {
+  admissionOptions: () =>
+    apiClient.get<
+      ApiResponse<{
+        school_name: string;
+        default_academic_year: string;
+        terms: string[];
+        classes: SchoolClass[];
+      }>
+    >('/portal/admission/options'),
+  submitAdmission: (payload: Record<string, any> | FormData) =>
+    apiClient.post<ApiResponse<Admission>>(
+      '/portal/admission',
+      payload,
+      payload instanceof FormData
+        ? { headers: { 'Content-Type': 'multipart/form-data' } }
+        : undefined
+    ),
+};
+
+export const academicYearsApi = {
+  structure: () => apiClient.get<ApiResponse<AcademicStructureOverview>>('/academic-structure'),
+  list: () => apiClient.get<ApiResponse<AcademicYear[]>>('/academic-years'),
+  get: (id: number) => apiClient.get<ApiResponse<AcademicYear>>(`/academic-years/${id}`),
+  create: (payload: {
+    name: string;
+    start_date: string;
+    end_date: string;
+    is_current?: boolean;
+    status?: 'active' | 'completed' | 'archived';
+    terms?: Array<{ term_number: 1 | 2 | 3; start_date: string; end_date: string }>;
+  }) => apiClient.post<ApiResponse<AcademicYear>>('/academic-years', payload),
+  update: (id: number, payload: Record<string, any>) =>
+    apiClient.put<ApiResponse<AcademicYear>>(`/academic-years/${id}`, payload),
+  setCurrent: (id: number) =>
+    apiClient.patch<ApiResponse<AcademicYear>>(`/academic-years/${id}/set-current`),
+  assignStudents: (
+    id: number,
+    payload: { scope: 'unassigned' | 'class' | 'all_active' | 'selected'; class_id?: number; student_ids?: number[] }
+  ) =>
+    apiClient.post<ApiResponse<{ academic_year_id: number; academic_year_name: string; updated_count: number }>>(
+      `/academic-years/${id}/assign-students`,
+      payload
+    ),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/academic-years/${id}`),
+};
+
+export const academicTermsApi = {
+  list: (params?: { academic_year_id?: number }) =>
+    apiClient.get<ApiResponse<AcademicTerm[]>>('/terms', { params }),
+  update: (id: number, payload: { start_date?: string; end_date?: string; is_current?: boolean }) =>
+    apiClient.put<ApiResponse<AcademicTerm>>(`/terms/${id}`, payload),
+  setCurrent: (id: number) =>
+    apiClient.patch<ApiResponse<AcademicTerm>>(`/terms/${id}/set-current`),
+};
+
+export const gradingScalesApi = {
+  list: () => apiClient.get<ApiResponse<GradingScale[]>>('/grading-scales'),
+  get: (id: number) => apiClient.get<ApiResponse<GradingScale>>(`/grading-scales/${id}`),
+  create: (payload: {
+    name: string;
+    is_default?: boolean;
+    description?: string | null;
+    bands: Array<{
+      grade: string;
+      min_score: number;
+      max_score: number;
+      points?: number | null;
+      remark?: string | null;
+    }>;
+  }) => apiClient.post<ApiResponse<GradingScale>>('/grading-scales', payload),
+  update: (
+    id: number,
+    payload: {
+      name: string;
+      is_default?: boolean;
+      description?: string | null;
+      bands: Array<{
+        grade: string;
+        min_score: number;
+        max_score: number;
+        points?: number | null;
+        remark?: string | null;
+      }>;
+    }
+  ) => apiClient.put<ApiResponse<GradingScale>>(`/grading-scales/${id}`, payload),
+  setDefault: (id: number) =>
+    apiClient.patch<ApiResponse<GradingScale>>(`/grading-scales/${id}/set-default`),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/grading-scales/${id}`),
+  evaluate: (payload: { score: number; grading_scale_id?: number }) =>
+    apiClient.post<
+      ApiResponse<{
+        score: number;
+        grading_scale_id: number;
+        grading_scale_name: string;
+        grade: string;
+        min_score: string | null;
+        max_score: string | null;
+        points: string | null;
+        remark: string;
+      }>
+    >('/grading-scales/evaluate', payload),
+};
+
+export const examinationsApi = {
+  list: (params?: { academic_year_id?: number | string; academic_term_id?: number | string; status?: string }) =>
+    apiClient.get<ApiResponse<Examination[]>>('/examinations', { params }),
+  get: (id: number) => apiClient.get<ApiResponse<Examination>>(`/examinations/${id}`),
+  create: (payload: {
+    name: string;
+    academic_year_id: number;
+    academic_term_id: number;
+    grading_scale_id?: number;
+    start_date: string;
+    end_date: string;
+    status?: string;
+    description?: string | null;
+  }) => apiClient.post<ApiResponse<Examination>>('/examinations', payload),
+  update: (id: number, payload: Record<string, any>) =>
+    apiClient.put<ApiResponse<Examination>>(`/examinations/${id}`, payload),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/examinations/${id}`),
+};
+
+export const resultsApi = {
+  list: (params?: {
+    examination_id?: number | string;
+    class_id?: number | string;
+    subject_id?: number | string;
+    student_id?: number | string;
+    per_page?: number;
+  }) => apiClient.get<ApiResponse<ExamResult[]>>('/results', { params }),
+  recordMarks: (payload: {
+    examination_id: number;
+    school_class_id: number;
+    subject_id: number;
+    entries: Array<{
+      student_id: number;
+      marks: number;
+      max_marks: number;
+      remark?: string | null;
+    }>;
+  }) => apiClient.post<ApiResponse<ExamResult[]>>('/results', payload),
+  reportCard: (examinationId: number, studentId: number) =>
+    apiClient.get<ApiResponse<ReportCardData>>(`/results/report-card/${examinationId}/${studentId}`),
+  performance: (params?: {
+    examination_id?: number | string;
+    class_id?: number | string;
+    subject_id?: number | string;
+  }) => apiClient.get<ApiResponse<PerformanceReport>>('/results/performance', { params }),
 };
 
 export const usersApi = {

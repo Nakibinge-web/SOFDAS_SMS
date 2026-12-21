@@ -10,7 +10,11 @@ import { StaffPage } from '../pages/staff/StaffPage';
 import { AttendancePage } from '../pages/attendance/AttendancePage';
 import { SubjectsPage } from '../pages/subjects/SubjectsPage';
 import { ClassesPage } from '../pages/classes/ClassesPage';
+import { AcademicYearsPage } from '../pages/academics/AcademicYearsPage';
+import { ExaminationsPage } from '../pages/examinations/ExaminationsPage';
+import { GradingSystemPage } from '../pages/grading/GradingSystemPage';
 import { AdmissionsPage } from '../pages/admissions/AdmissionsPage';
+import { AdmissionPortalPage } from '../pages/portal/AdmissionPortalPage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
 
 export function AppRoutes() {
@@ -19,6 +23,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/portal/admission" element={<AdmissionPortalPage />} />
 
       <Route
         element={
@@ -65,6 +70,30 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={['classes.view', 'academic.view']}>
               <ClassesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/academic-years"
+          element={
+            <ProtectedRoute permissions={['academic.view', 'classes.view']}>
+              <AcademicYearsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/examinations"
+          element={
+            <ProtectedRoute permissions={['exams.view', 'results.view', 'academic.view']}>
+              <ExaminationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/grading"
+          element={
+            <ProtectedRoute permissions={['grading.view', 'academic.view', 'classes.view']}>
+              <GradingSystemPage />
             </ProtectedRoute>
           }
         />

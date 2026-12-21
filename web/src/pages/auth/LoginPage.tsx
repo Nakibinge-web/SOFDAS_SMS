@@ -1,22 +1,41 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { extractApiError } from '../../api/client';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
 
 export function LoginPage() {
   const { login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
+  const formRef = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { validate } = useJqueryValidation(formRef, {
+    rules: {
+      email: { required: true, email: true },
+      password: { required: true },
+    },
+    messages: {
+      email: {
+        required: 'Please enter your email address.',
+        email: 'Please enter a valid email address.',
+      },
+      password: {
+        required: 'Please enter your password.',
+      },
+    },
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -32,7 +51,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Sign in to SMS" subtitle="Access your school management portal">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
             {error}
@@ -45,8 +64,8 @@ export function LoginPage() {
           </label>
           <input
             id="email"
+            name="email"
             type="email"
-            required
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -66,8 +85,8 @@ export function LoginPage() {
           </div>
           <input
             id="password"
+            name="password"
             type="password"
-            required
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -83,6 +102,15 @@ export function LoginPage() {
         >
           {submitting ? 'Signing in...' : 'Sign In'}
         </button>
+
+        <div className="pt-2 border-t border-slate-100 text-center">
+          <p className="text-xs text-slate-500">
+            Applying as a new student?{' '}
+            <Link to="/portal/admission" className="font-semibold text-blue-600 hover:underline">
+              Open Admission Portal
+            </Link>
+          </p>
+        </div>
       </form>
     </AuthLayout>
   );

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { subjectsApi } from '../../api/endpoints';
 import { extractApiError } from '../../api/client';
@@ -11,6 +11,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
 
 export function SubjectsPage() {
   const { hasAnyPermission } = useAuth();
@@ -23,6 +24,7 @@ export function SubjectsPage() {
   const [departmentFilter, setDepartmentFilter] = useState('');
   const debouncedSearch = useDebounce(search, 250);
 
+  const subjectFormRef = useRef<HTMLFormElement>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Subject | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Subject | null>(null);
@@ -82,8 +84,30 @@ export function SubjectsPage() {
     setFormOpen(true);
   };
 
+  const { validate: validateSubject } = useJqueryValidation(subjectFormRef, {
+    enabled: formOpen,
+    rules: {
+      name: { required: true, maxlength: 120 },
+      code: { required: true, codeFormat: true, maxlength: 30 },
+      department: { maxlength: 100 },
+      pass_mark: { required: true, number: true, min: 0, max: 100 },
+      description: { maxlength: 500 },
+    },
+    messages: {
+      name: { required: 'Please enter a subject name.' },
+      code: { required: 'Please enter a subject code.' },
+      pass_mark: {
+        required: 'Please enter a pass mark.',
+        number: 'Pass mark must be a valid number.',
+        min: 'Pass mark cannot be less than 0.',
+        max: 'Pass mark cannot exceed 100.',
+      },
+    },
+  });
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateSubject()) return;
     setSubmitting(true);
     try {
       const payload = {
@@ -247,27 +271,27 @@ export function SubjectsPage() {
       )}
 
       <Modal open={formOpen} title={editing ? 'Edit Subject' : 'Add Subject'} onClose={() => setFormOpen(false)} maxWidth="max-w-lg">
-        <form onSubmit={handleSave} className="space-y-4">
+        <form ref={subjectFormRef} onSubmit={handleSave} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Subject Name *</label>
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mathematics" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="subject-name" className="block text-xs font-medium text-slate-700 mb-1">Subject Name *</label>
+              <input id="subject-name" name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mathematics" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Subject Code *</label>
-              <input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. MTH101" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="subject-code" className="block text-xs font-medium text-slate-700 mb-1">Subject Code *</label>
+              <input id="subject-code" name="code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. MTH101" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Department</label>
-              <input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} placeholder="e.g. Sciences" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="subject-department" className="block text-xs font-medium text-slate-700 mb-1">Department</label>
+              <input id="subject-department" name="department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} placeholder="e.g. Sciences" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Pass Mark (%)</label>
-              <input type="number" min={0} max={100} value={form.pass_mark} onChange={(e) => setForm({ ...form, pass_mark: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="subject-pass-mark" className="block text-xs font-medium text-slate-700 mb-1">Pass Mark (%) *</label>
+              <input id="subject-pass-mark" name="pass_mark" type="number" min={0} max={100} value={form.pass_mark} onChange={(e) => setForm({ ...form, pass_mark: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'active' | 'inactive' })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <label htmlFor="subject-status" className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+              <select id="subject-status" name="status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'active' | 'inactive' })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
@@ -276,6 +300,7 @@ export function SubjectsPage() {
 
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
+              name="is_compulsory"
               type="checkbox"
               checked={form.is_compulsory}
               onChange={(e) => setForm({ ...form, is_compulsory: e.target.checked })}
@@ -284,8 +309,8 @@ export function SubjectsPage() {
           </label>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
-            <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label htmlFor="subject-description" className="block text-xs font-medium text-slate-700 mb-1">Description</label>
+            <textarea id="subject-description" name="description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
 
           <div className="flex justify-end gap-2">

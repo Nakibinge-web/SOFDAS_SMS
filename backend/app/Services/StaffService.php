@@ -116,7 +116,7 @@ class StaffService
 
             $this->audit->log('staff.created', $staff, null, $staff->toArray());
 
-            return $staff->load(['user.roles']);
+            return $staff->load(['user.roles', 'user.teacher.subjects', 'user.teacher.streams.schoolClass']);
         });
     }
 
@@ -144,11 +144,21 @@ class StaffService
             $staff->save();
 
             if ($staff->user) {
-                $staff->user->update([
+                $userUpdates = [
                     'name' => trim($staff->first_name.' '.$staff->last_name),
                     'phone' => $staff->phone,
                     'status' => $staff->status,
-                ]);
+                ];
+
+                if (! empty($data['email'])) {
+                    $userUpdates['email'] = strtolower(trim((string) $data['email']));
+                }
+
+                if (! empty($data['password'])) {
+                    $userUpdates['password'] = Hash::make((string) $data['password']);
+                }
+
+                $staff->user->update($userUpdates);
 
                 if (! empty($data['roles']) && is_array($data['roles'])) {
                     $roleIds = Role::query()->whereIn('name', $data['roles'])->pluck('id')->all();
@@ -161,6 +171,10 @@ class StaffService
 
                 if ($staff->staff_category === Staff::CATEGORY_TEACHING) {
                     $existingTeacher = Teacher::withTrashed()->where('user_id', $staff->user_id)->first();
+                    $specialization = array_key_exists('specialization', $data)
+                        ? $data['specialization']
+                        : $staff->designation;
+
                     if ($existingTeacher) {
                         if ($existingTeacher->trashed()) {
                             $existingTeacher->restore();
@@ -174,7 +188,7 @@ class StaffService
                             'email' => $staff->user->email,
                             'address' => $staff->address,
                             'department' => $staff->department,
-                            'specialization' => $staff->designation,
+                            'specialization' => $specialization,
                             'qualification' => $staff->qualification,
                             'employment_type' => $staff->employment_type,
                             'hire_date' => $staff->hire_date,
@@ -193,7 +207,7 @@ class StaffService
                             'email' => $staff->user->email,
                             'address' => $staff->address,
                             'department' => $staff->department,
-                            'specialization' => $staff->designation,
+                            'specialization' => $specialization,
                             'qualification' => $staff->qualification,
                             'employment_type' => $staff->employment_type,
                             'hire_date' => $staff->hire_date,
@@ -201,12 +215,46 @@ class StaffService
                             'status' => $staff->status,
                         ]);
                     }
+                } else {
+                    Teacher::query()
+                        ->where('user_id', $staff->user_id)
+                        ->get()
+                        ->each(function (Teacher $teacher): void {
+                            $teacher->update(['status' => 'inactive']);
+                            $teacher->delete();
+                        });
                 }
             }
 
             $this->audit->log('staff.updated', $staff, $old, $staff->toArray());
 
-            return $staff->fresh(['user.roles']);
+            return $staff->fresh(['user.roles', 'user.teacher.subjects', 'user.teacher.streams.schoolClass']);
+        });
+    }
+
+    public function delete(Staff $staff): void
+    {
+        DB::transaction(function () use ($staff): void {
+            $old = $staff->toArray();
+
+            $staff->update(['status' => 'inactive']);
+
+            if ($staff->user) {
+                $staff->user->update(['status' => 'inactive']);
+                $staff->user->tokens()->delete();
+            }
+
+            Teacher::query()
+                ->where('user_id', $staff->user_id)
+                ->get()
+                ->each(function (Teacher $teacher): void {
+                    $teacher->update(['status' => 'inactive']);
+                    $teacher->delete();
+                });
+
+            $staff->delete();
+
+            $this->audit->log('staff.deleted', $staff, $old, null);
         });
     }
 

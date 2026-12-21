@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use App\Services\AttendanceService;
+use App\Services\ExaminationService;
 use App\Services\StudentService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -19,14 +20,15 @@ class StudentController extends Controller
 
     public function __construct(
         private readonly StudentService $studentService,
-        private readonly AttendanceService $attendanceService
+        private readonly AttendanceService $attendanceService,
+        private readonly ExaminationService $examinationService
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Student::class);
 
-        $query = Student::query()->with(['stream.schoolClass', 'subjects']);
+        $query = Student::query()->with(['stream.schoolClass', 'academicYear', 'subjects']);
 
         $scopedIds = $request->user()->scopedStudentIds();
         if ($scopedIds !== null) {
@@ -50,6 +52,10 @@ class StudentController extends Controller
 
         if ($streamId = $request->query('stream_id')) {
             $query->where('stream_id', $streamId);
+        }
+
+        if ($academicYearId = $request->query('academic_year_id')) {
+            $query->where('academic_year_id', $academicYearId);
         }
 
         if ($status = $request->query('status')) {
@@ -79,7 +85,7 @@ class StudentController extends Controller
     {
         $this->authorize('view', $student);
 
-        $student->load(['stream.schoolClass', 'subjects']);
+        $student->load(['stream.schoolClass', 'academicYear', 'subjects']);
 
         return $this->successResponse(new StudentResource($student), 'Student retrieved successfully.');
     }
@@ -123,12 +129,14 @@ class StudentController extends Controller
     {
         $this->authorize('view', $student);
 
-        $student->load(['stream.schoolClass', 'subjects']);
+        $student->load(['stream.schoolClass', 'academicYear', 'subjects']);
 
         $attendanceSummary = $this->attendanceService->buildReport(
             [],
             $student->user_id ? [$student->user_id] : []
         )['summary'];
+
+        $examHistory = $this->examinationService->buildStudentAcademicHistory($student);
 
         return $this->successResponse([
             'student' => (new StudentResource($student))->resolve(),
@@ -142,7 +150,9 @@ class StudentController extends Controller
                 'status' => $s->pivot?->status,
             ])->values()->all(),
             'attendance_summary' => $attendanceSummary,
-        ], 'Student profile retrieved.');
+            'academic_summary' => $examHistory['academic_summary'],
+            'exam_history' => $examHistory['exam_history'],
+        ], 'Student academic history retrieved.');
     }
 
     public function importCsv(Request $request): JsonResponse

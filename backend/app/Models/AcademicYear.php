@@ -12,6 +12,7 @@ class AcademicYear extends Model
         'start_date',
         'end_date',
         'is_current',
+        'status',
     ];
 
     protected function casts(): array
@@ -25,7 +26,12 @@ class AcademicYear extends Model
 
     public function terms(): HasMany
     {
-        return $this->hasMany(AcademicTerm::class);
+        return $this->hasMany(AcademicTerm::class)->orderBy('term_number');
+    }
+
+    public function students(): HasMany
+    {
+        return $this->hasMany(Student::class, 'academic_year_id');
     }
 
     public function enrollments(): HasMany

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ExaminationController;
 use App\Http\Controllers\Api\V1\ExamResultController;
 use App\Http\Controllers\Api\V1\FeeController;
+use App\Http\Controllers\Api\V1\GradingScaleController;
 use App\Http\Controllers\Api\V1\GuardianController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -31,6 +32,12 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     });
 
+    // Public Student Admission Portal Routes
+    Route::prefix('portal/admission')->group(function (): void {
+        Route::get('/options', [AdmissionController::class, 'portalOptions']);
+        Route::post('/', [AdmissionController::class, 'submitPortal'])->middleware('throttle:auth');
+    });
+
     // Protected Routes (Sanctum + active account enforcement)
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Authenticated User Session & Profile
@@ -43,7 +50,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
 
         // Users, Roles & Permissions
         Route::prefix('users')->group(function (): void {
-            Route::get('/roles', [UserController::class, 'roles'])->middleware('permission:users.view,roles.manage,staff.create');
+            Route::get('/roles', [UserController::class, 'roles'])->middleware('permission:users.view,roles.manage,staff.create,staff.update,teachers.update');
             Route::get('/permissions', [UserController::class, 'permissions'])->middleware('permission:users.view,roles.manage');
             Route::get('/', [UserController::class, 'index'])->middleware('permission:users.view');
             Route::post('/', [UserController::class, 'store'])->middleware('permission:users.create');
@@ -92,7 +99,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
         Route::prefix('teachers')->group(function (): void {
             Route::get('/', [TeacherController::class, 'index'])->middleware('permission:teachers.view,staff.view');
             Route::get('/{teacher}', [TeacherController::class, 'show'])->middleware('permission:teachers.view,staff.view');
+            Route::put('/{teacher}', [TeacherController::class, 'update'])->middleware('permission:teachers.update,staff.update');
+            Route::delete('/{teacher}', [TeacherController::class, 'destroy'])->middleware('permission:teachers.delete,staff.delete');
             Route::get('/{teacher}/assignments', [TeacherController::class, 'assignments'])->middleware('permission:teachers.view,staff.view');
+            Route::put('/{teacher}/assignments', [TeacherController::class, 'syncAssignments'])->middleware('permission:teachers.assign');
             Route::post('/{teacher}/streams', [TeacherController::class, 'assignStream'])->middleware('permission:teachers.assign');
             Route::delete('/{teacher}/streams/{stream}', [TeacherController::class, 'removeStream'])->middleware('permission:teachers.assign');
             Route::post('/{teacher}/subjects', [TeacherController::class, 'assignSubject'])->middleware('permission:teachers.assign');
@@ -102,30 +112,50 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
         // Admissions
         Route::prefix('admissions')->group(function (): void {
             Route::get('/', [AdmissionController::class, 'index'])->middleware('permission:admissions.view');
+            Route::get('/pending-count', [AdmissionController::class, 'pendingCount'])->middleware('permission:admissions.view');
             Route::post('/', [AdmissionController::class, 'store'])->middleware('permission:admissions.create');
             Route::get('/{admission}', [AdmissionController::class, 'show'])->middleware('permission:admissions.view');
+            Route::get('/{admission}/documents/{index}', [AdmissionController::class, 'document'])
+                ->whereNumber('index')
+                ->middleware('permission:admissions.view');
             Route::put('/{admission}', [AdmissionController::class, 'update'])->middleware('permission:admissions.review,admissions.approve');
             Route::post('/{admission}/enroll', [AdmissionController::class, 'enroll'])->middleware('permission:admissions.approve');
             Route::delete('/{admission}', [AdmissionController::class, 'destroy'])->middleware('permission:admissions.approve');
         });
 
+        // Academic Structure Overview
+        Route::get('/academic-structure', [AcademicYearController::class, 'structure'])
+            ->middleware('permission:academic.view,classes.view,subjects.view');
+
         // Academic Years
         Route::prefix('academic-years')->group(function (): void {
-            Route::get('/', [AcademicYearController::class, 'index'])->middleware('permission:academic.view');
-            Route::post('/', [AcademicYearController::class, 'store'])->middleware('permission:academic.manage');
-            Route::get('/{academicYear}', [AcademicYearController::class, 'show'])->middleware('permission:academic.view');
-            Route::put('/{academicYear}', [AcademicYearController::class, 'update'])->middleware('permission:academic.manage');
-            Route::patch('/{academicYear}/set-current', [AcademicYearController::class, 'setCurrent'])->middleware('permission:academic.manage');
-            Route::delete('/{academicYear}', [AcademicYearController::class, 'destroy'])->middleware('permission:academic.manage');
+            Route::get('/', [AcademicYearController::class, 'index'])->middleware('permission:academic.view,classes.view,students.view,admissions.view');
+            Route::post('/', [AcademicYearController::class, 'store'])->middleware('permission:academic.manage,classes.manage');
+            Route::get('/{academicYear}', [AcademicYearController::class, 'show'])->middleware('permission:academic.view,classes.view,students.view');
+            Route::put('/{academicYear}', [AcademicYearController::class, 'update'])->middleware('permission:academic.manage,classes.manage');
+            Route::patch('/{academicYear}/set-current', [AcademicYearController::class, 'setCurrent'])->middleware('permission:academic.manage,classes.manage');
+            Route::post('/{academicYear}/assign-students', [AcademicYearController::class, 'assignStudents'])->middleware('permission:academic.manage,students.update');
+            Route::delete('/{academicYear}', [AcademicYearController::class, 'destroy'])->middleware('permission:academic.manage,classes.manage');
         });
 
-        // Academic Terms
+        // Academic Terms (strictly 3 terms per academic year: First Term, Second Term, Third Term)
         Route::prefix('terms')->group(function (): void {
-            Route::get('/', [AcademicTermController::class, 'index'])->middleware('permission:academic.view');
-            Route::post('/', [AcademicTermController::class, 'store'])->middleware('permission:academic.manage');
-            Route::put('/{term}', [AcademicTermController::class, 'update'])->middleware('permission:academic.manage');
-            Route::patch('/{term}/set-current', [AcademicTermController::class, 'setCurrent'])->middleware('permission:academic.manage');
-            Route::delete('/{term}', [AcademicTermController::class, 'destroy'])->middleware('permission:academic.manage');
+            Route::get('/', [AcademicTermController::class, 'index'])->middleware('permission:academic.view,classes.view,students.view');
+            Route::post('/', [AcademicTermController::class, 'store'])->middleware('permission:academic.manage,classes.manage');
+            Route::put('/{term}', [AcademicTermController::class, 'update'])->middleware('permission:academic.manage,classes.manage');
+            Route::patch('/{term}/set-current', [AcademicTermController::class, 'setCurrent'])->middleware('permission:academic.manage,classes.manage');
+            Route::delete('/{term}', [AcademicTermController::class, 'destroy'])->middleware('permission:academic.manage,classes.manage');
+        });
+
+        // Grading System
+        Route::prefix('grading-scales')->group(function (): void {
+            Route::get('/', [GradingScaleController::class, 'index'])->middleware('permission:grading.view,academic.view,exams.view,classes.view');
+            Route::post('/', [GradingScaleController::class, 'store'])->middleware('permission:grading.manage,academic.manage,exams.manage,classes.manage');
+            Route::post('/evaluate', [GradingScaleController::class, 'evaluate'])->middleware('permission:grading.view,academic.view,exams.view,classes.view');
+            Route::get('/{gradingScale}', [GradingScaleController::class, 'show'])->middleware('permission:grading.view,academic.view,exams.view,classes.view');
+            Route::put('/{gradingScale}', [GradingScaleController::class, 'update'])->middleware('permission:grading.manage,academic.manage,exams.manage,classes.manage');
+            Route::patch('/{gradingScale}/set-default', [GradingScaleController::class, 'setDefault'])->middleware('permission:grading.manage,academic.manage,exams.manage,classes.manage');
+            Route::delete('/{gradingScale}', [GradingScaleController::class, 'destroy'])->middleware('permission:grading.manage,academic.manage,exams.manage,classes.manage');
         });
 
         // Classes, Streams & Enrollments
@@ -177,23 +207,23 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::get('/{payment}/receipt', [PaymentController::class, 'receipt'])->middleware('permission:payments.view');
         });
 
-        // Examinations & Grading Scales
+        // Examinations & Grading Scales (stored in `exams` table)
         Route::prefix('examinations')->group(function (): void {
-            Route::get('/grading-scales', [ExaminationController::class, 'gradingScales'])->middleware('permission:exams.view');
-            Route::post('/grading-scales', [ExaminationController::class, 'storeGradingScale'])->middleware('permission:exams.manage');
-            Route::get('/', [ExaminationController::class, 'index'])->middleware('permission:exams.view');
-            Route::post('/', [ExaminationController::class, 'store'])->middleware('permission:exams.manage');
-            Route::get('/{examination}', [ExaminationController::class, 'show'])->middleware('permission:exams.view');
-            Route::put('/{examination}', [ExaminationController::class, 'update'])->middleware('permission:exams.manage');
-            Route::delete('/{examination}', [ExaminationController::class, 'destroy'])->middleware('permission:exams.manage');
+            Route::get('/grading-scales', [ExaminationController::class, 'gradingScales'])->middleware('permission:exams.view,grading.view,academic.view');
+            Route::post('/grading-scales', [ExaminationController::class, 'storeGradingScale'])->middleware('permission:exams.manage,grading.manage,academic.manage');
+            Route::get('/', [ExaminationController::class, 'index'])->middleware('permission:exams.view,results.view,academic.view');
+            Route::post('/', [ExaminationController::class, 'store'])->middleware('permission:exams.manage,academic.manage');
+            Route::get('/{examination}', [ExaminationController::class, 'show'])->middleware('permission:exams.view,results.view,academic.view');
+            Route::put('/{examination}', [ExaminationController::class, 'update'])->middleware('permission:exams.manage,academic.manage');
+            Route::delete('/{examination}', [ExaminationController::class, 'destroy'])->middleware('permission:exams.manage,academic.manage');
         });
 
-        // Results & Report Cards
+        // Results, Report Cards & Performance
         Route::prefix('results')->group(function (): void {
-            Route::get('/', [ExamResultController::class, 'index'])->middleware('permission:results.view');
-            Route::post('/', [ExamResultController::class, 'store'])->middleware('permission:results.record');
-            Route::get('/report-card/{examination}/{student}', [ExamResultController::class, 'reportCard'])->middleware('permission:results.view');
-            Route::get('/performance', [ExamResultController::class, 'performance'])->middleware('permission:results.view');
+            Route::get('/', [ExamResultController::class, 'index'])->middleware('permission:results.view,exams.view,academic.view');
+            Route::post('/', [ExamResultController::class, 'store'])->middleware('permission:results.record,exams.manage');
+            Route::get('/report-card/{examination}/{student}', [ExamResultController::class, 'reportCard'])->middleware('permission:results.view,exams.view,students.view');
+            Route::get('/performance', [ExamResultController::class, 'performance'])->middleware('permission:results.view,exams.view,academic.view');
         });
 
         // Timetables

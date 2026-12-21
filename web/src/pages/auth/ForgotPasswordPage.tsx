@@ -1,17 +1,33 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { authApi } from '../../api/endpoints';
 import { extractApiError } from '../../api/client';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
 
 export function ForgotPasswordPage() {
+  const formRef = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ message: string; debugToken?: string } | null>(null);
 
+  const { validate } = useJqueryValidation(formRef, {
+    enabled: !result,
+    rules: {
+      email: { required: true, email: true },
+    },
+    messages: {
+      email: {
+        required: 'Please enter your registered email address.',
+        email: 'Please enter a valid email address.',
+      },
+    },
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -44,7 +60,7 @@ export function ForgotPasswordPage() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {error}
@@ -56,8 +72,8 @@ export function ForgotPasswordPage() {
             </label>
             <input
               id="reset-email"
+              name="email"
               type="email"
-              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@sms.local"

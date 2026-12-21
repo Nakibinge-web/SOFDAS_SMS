@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
@@ -68,9 +69,18 @@ class StudentService
                 ? strtoupper(trim($data['admission_number']))
                 : $this->generateAdmissionNumber();
 
+            $academicYearId = ! empty($data['academic_year_id'])
+                ? (int) $data['academic_year_id']
+                : AcademicYear::current()?->id;
+
+            $academicYearName = $academicYearId
+                ? (AcademicYear::query()->whereKey($academicYearId)->value('name') ?? now()->format('Y'))
+                : now()->format('Y');
+
             $student = Student::query()->create([
                 'user_id' => $userId,
                 'stream_id' => $data['stream_id'] ?? null,
+                'academic_year_id' => $academicYearId,
                 'admission_number' => $admissionNumber,
                 'first_name' => trim($data['first_name']),
                 'middle_name' => ! empty($data['middle_name']) ? trim($data['middle_name']) : null,
@@ -94,7 +104,7 @@ class StudentService
                 $syncData = [];
                 foreach ($data['subject_ids'] as $subjectId) {
                     $syncData[(int) $subjectId] = [
-                        'academic_year' => now()->format('Y'),
+                        'academic_year' => $academicYearName,
                         'enrolled_at' => now()->toDateString(),
                         'status' => 'active',
                     ];
@@ -104,7 +114,7 @@ class StudentService
 
             $this->audit->log('student.created', $student, null, $student->toArray());
 
-            return $student->load(['stream.schoolClass', 'subjects', 'user']);
+            return $student->load(['stream.schoolClass', 'academicYear', 'subjects', 'user']);
         });
     }
 
@@ -124,6 +134,7 @@ class StudentService
                 'phone',
                 'address',
                 'stream_id',
+                'academic_year_id',
                 'guardian_name',
                 'guardian_phone',
                 'guardian_email',
@@ -154,7 +165,7 @@ class StudentService
 
             $this->audit->log('student.updated', $student, $old, $student->toArray());
 
-            return $student->fresh(['stream.schoolClass', 'subjects', 'user']);
+            return $student->fresh(['stream.schoolClass', 'academicYear', 'subjects', 'user']);
         });
     }
 
@@ -187,7 +198,7 @@ class StudentService
         $student->update(['photo_path' => $path]);
         $this->audit->log('student.photo_uploaded', $student, null, ['photo_path' => $path]);
 
-        return $student->fresh(['stream.schoolClass', 'subjects']);
+        return $student->fresh(['stream.schoolClass', 'academicYear', 'subjects']);
     }
 
     /**

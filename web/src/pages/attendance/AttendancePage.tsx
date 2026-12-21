@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { attendanceApi, classesApi, staffApi, studentsApi, subjectsApi } from '../../api/endpoints';
 import { extractApiError } from '../../api/client';
@@ -7,6 +7,7 @@ import { DataTable, type Column } from '../../components/DataTable';
 import { Badge, statusTone } from '../../components/Badge';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
 import { formatDate } from '../../utils/format';
 
 interface RosterEntry {
@@ -22,6 +23,7 @@ export function AttendancePage() {
   const canRecord = hasPermission('attendance.record');
   const toast = useToast();
 
+  const rollCallFormRef = useRef<HTMLFormElement>(null);
   const [tab, setTab] = useState<'records' | 'mark' | 'report'>('records');
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -131,9 +133,24 @@ export function AttendancePage() {
       .catch((e) => toast.error(extractApiError(e)));
   }, [tab, markMode, markClassId, markStreamId]);
 
+  const { validate: validateRollCall } = useJqueryValidation(rollCallFormRef, {
+    enabled: tab === 'mark' && canRecord,
+    resetKey: markMode,
+    rules: {
+      class_id: { required: true },
+      attendance_date: { required: true, dateISO: true },
+      session: { required: true },
+    },
+    messages: {
+      class_id: { required: 'Please select a class for student roll call.' },
+      attendance_date: { required: 'Please select an attendance date.' },
+      session: { required: 'Please select a session.' },
+    },
+  });
+
   const handleSubmitRollCall = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (roster.length === 0) return;
+    if (!validateRollCall() || roster.length === 0) return;
     setSaving(true);
     try {
       await attendanceApi.record({
@@ -226,7 +243,7 @@ export function AttendancePage() {
       )}
 
       {tab === 'mark' && canRecord && (
-        <form onSubmit={handleSubmitRollCall} className="space-y-4">
+        <form ref={rollCallFormRef} onSubmit={handleSubmitRollCall} noValidate className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -248,43 +265,56 @@ export function AttendancePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {markMode === 'students' && (
                 <>
-                  <select
-                    value={markClassId}
-                    onChange={(e) => { setMarkClassId(e.target.value); setMarkStreamId(''); }}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Select Class *</option>
-                    {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                  <select
-                    value={markStreamId}
-                    onChange={(e) => setMarkStreamId(e.target.value)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">All Streams</option>
-                    {selectedMarkClass?.streams?.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
-                  </select>
-                  <select
-                    value={markSubjectId}
-                    onChange={(e) => setMarkSubjectId(e.target.value)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Subject (Optional)</option>
-                    {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
-                  </select>
+                  <div>
+                    <select
+                      name="class_id"
+                      value={markClassId}
+                      onChange={(e) => { setMarkClassId(e.target.value); setMarkStreamId(''); }}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">Select Class *</option>
+                      {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <select
+                      name="stream_id"
+                      value={markStreamId}
+                      onChange={(e) => setMarkStreamId(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">All Streams</option>
+                      {selectedMarkClass?.streams?.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <select
+                      name="subject_id"
+                      value={markSubjectId}
+                      onChange={(e) => setMarkSubjectId(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">Subject (Optional)</option>
+                      {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
+                    </select>
+                  </div>
                 </>
               )}
-              <input required type="date" value={markDate} onChange={(e) => setMarkDate(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <select value={markSession} onChange={(e) => setMarkSession(e.target.value as any)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                <option value="full_day">Full Day</option>
-                <option value="morning">Morning</option>
-                <option value="afternoon">Afternoon</option>
-                <option value="lesson">Lesson</option>
-              </select>
+              <div>
+                <input name="attendance_date" type="date" value={markDate} onChange={(e) => setMarkDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <select name="session" value={markSession} onChange={(e) => setMarkSession(e.target.value as any)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                  <option value="full_day">Full Day</option>
+                  <option value="morning">Morning</option>
+                  <option value="afternoon">Afternoon</option>
+                  <option value="lesson">Lesson</option>
+                </select>
+              </div>
             </div>
 
             <label className="inline-flex items-center gap-2 text-xs text-slate-600">
-              <input type="checkbox" checked={allowUpdate} onChange={(e) => setAllowUpdate(e.target.checked)} />
+              <input name="allow_update" type="checkbox" checked={allowUpdate} onChange={(e) => setAllowUpdate(e.target.checked)} />
               Update existing attendance records if already marked for this date &amp; session
             </label>
           </div>
@@ -326,6 +356,7 @@ export function AttendancePage() {
                       </td>
                       <td className="px-4 py-3">
                         <input
+                          name={`remarks_${entry.key}`}
                           placeholder="Optional note"
                           value={statuses[entry.key]?.remarks || ''}
                           onChange={(e) => setStatuses((prev) => ({ ...prev, [entry.key]: { ...prev[entry.key], remarks: e.target.value } }))}

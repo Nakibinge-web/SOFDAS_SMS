@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Award,
   BookOpen,
   Briefcase,
+  CalendarRange,
   ClipboardCheck,
+  FileSpreadsheet,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -16,12 +19,14 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { admissionsApi } from '../api/endpoints';
 
 interface NavItem {
   to: string;
   label: string;
   icon: React.ReactNode;
   permissions?: string[];
+  badgeCount?: number;
   section: 'overview' | 'academics' | 'account';
 }
 
@@ -32,6 +37,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/attendance': 'Attendance',
   '/subjects': 'Subjects',
   '/classes': 'Classes',
+  '/academic-years': 'Academic Years & Structure',
+  '/examinations': 'Examinations & Results',
+  '/grading': 'Grading System',
   '/admissions': 'Admissions',
   '/profile': 'Profile Settings',
 };
@@ -41,6 +49,40 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pendingAdmissions, setPendingAdmissions] = useState(0);
+
+  const canViewAdmissions = hasAnyPermission(['admissions.view']);
+
+  const refreshPendingAdmissions = useCallback(async () => {
+    if (!canViewAdmissions) {
+      setPendingAdmissions(0);
+      return;
+    }
+    try {
+      const res = await admissionsApi.pendingCount();
+      setPendingAdmissions(res.data.data.pending_count ?? 0);
+    } catch {
+      // Ignore transient network failures during background polling
+    }
+  }, [canViewAdmissions]);
+
+  useEffect(() => {
+    if (!canViewAdmissions) return;
+    refreshPendingAdmissions();
+
+    const interval = window.setInterval(refreshPendingAdmissions, 15000);
+    const onFocus = () => refreshPendingAdmissions();
+    const onUpdated = () => refreshPendingAdmissions();
+
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('sms:admissions-updated', onUpdated);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('sms:admissions-updated', onUpdated);
+    };
+  }, [canViewAdmissions, refreshPendingAdmissions]);
 
   const navItems: NavItem[] = [
     {
@@ -85,10 +127,32 @@ export function DashboardLayout() {
       section: 'academics',
     },
     {
+      to: '/academic-years',
+      label: 'Academic Years',
+      icon: <CalendarRange className="h-[18px] w-[18px]" />,
+      permissions: ['academic.view', 'classes.view'],
+      section: 'academics',
+    },
+    {
+      to: '/examinations',
+      label: 'Examinations',
+      icon: <FileSpreadsheet className="h-[18px] w-[18px]" />,
+      permissions: ['exams.view', 'results.view', 'academic.view'],
+      section: 'academics',
+    },
+    {
+      to: '/grading',
+      label: 'Grading System',
+      icon: <Award className="h-[18px] w-[18px]" />,
+      permissions: ['grading.view', 'academic.view', 'classes.view'],
+      section: 'academics',
+    },
+    {
       to: '/admissions',
       label: 'Admissions',
       icon: <UserPlus className="h-[18px] w-[18px]" />,
       permissions: ['admissions.view'],
+      badgeCount: pendingAdmissions,
       section: 'academics',
     },
     {
@@ -115,23 +179,45 @@ export function DashboardLayout() {
     navigate('/login');
   };
 
-  const renderLink = (item: NavItem) => (
-    <NavLink
-      key={item.to}
-      to={item.to}
-      onClick={() => setSidebarOpen(false)}
-      className={({ isActive }) =>
-        `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
-          isActive
-            ? 'bg-blue-600 text-white shadow-sm shadow-blue-950/30'
-            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-        }`
-      }
-    >
-      {item.icon}
-      <span>{item.label}</span>
-    </NavLink>
-  );
+  const renderLink = (item: NavItem) => {
+    const count = item.badgeCount ?? 0;
+    const badgeLabel = count > 99 ? '99+' : String(count);
+
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        onClick={() => setSidebarOpen(false)}
+        className={({ isActive }) =>
+          `group relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+            isActive
+              ? 'bg-blue-600 text-white shadow-sm shadow-blue-950/30'
+              : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+          }`
+        }
+      >
+        <span className="flex items-center gap-3">
+          <span className="relative inline-flex">
+            {item.icon}
+            {count > 0 && (
+              <span
+                aria-label={`${count} pending admissions`}
+                className="absolute -top-2 -right-2.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-slate-950 shadow-sm"
+              >
+                {badgeLabel}
+              </span>
+            )}
+          </span>
+          <span>{item.label}</span>
+        </span>
+        {count > 0 && (
+          <span className="inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white">
+            {badgeLabel}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
 
   return (
     <div className="min-h-screen flex bg-slate-50/90 text-slate-900">

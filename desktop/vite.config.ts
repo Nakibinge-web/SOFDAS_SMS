@@ -10,7 +10,7 @@ export default defineConfig({
     alias: {
       '@web': path.resolve(__dirname, '../web/src'),
     },
-    dedupe: ['react', 'react-dom', 'react-router-dom', 'axios', 'lucide-react'],
+    dedupe: ['react', 'react-dom', 'react-router-dom', 'axios', 'lucide-react', 'jquery', 'jquery-validation'],
   },
   server: {
     port: 5174,

@@ -177,6 +177,76 @@ class SchoolCatalogSeeder extends Seeder
                 ], $now);
             }
         }
+
+        // Default Academic Year & 3 Canonical Terms (First Term, Second Term, Third Term)
+        $hasCurrentYear = DB::table('academic_years')->where('is_current', true)->exists();
+        $defaultYearId = $this->upsertByKey('academic_years', ['name' => '2026'], [
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'is_current' => ! $hasCurrentYear ? true : (bool) DB::table('academic_years')->where('name', '2026')->value('is_current'),
+            'status' => 'active',
+        ], $now);
+
+        $hasCurrentTerm = DB::table('academic_terms')->where('is_current', true)->exists();
+        $defaultTerms = [
+            ['term_number' => 1, 'name' => 'First Term', 'start_date' => '2026-02-02', 'end_date' => '2026-05-01', 'is_current' => false],
+            ['term_number' => 2, 'name' => 'Second Term', 'start_date' => '2026-05-25', 'end_date' => '2026-08-21', 'is_current' => false],
+            ['term_number' => 3, 'name' => 'Third Term', 'start_date' => '2026-09-14', 'end_date' => '2026-12-18', 'is_current' => ! $hasCurrentTerm],
+        ];
+
+        foreach ($defaultTerms as $term) {
+            $existingTerm = DB::table('academic_terms')
+                ->where('academic_year_id', $defaultYearId)
+                ->where('term_number', $term['term_number'])
+                ->first();
+
+            if (! $existingTerm) {
+                DB::table('academic_terms')->insert([
+                    'academic_year_id' => $defaultYearId,
+                    'term_number' => $term['term_number'],
+                    'name' => $term['name'],
+                    'start_date' => $term['start_date'],
+                    'end_date' => $term['end_date'],
+                    'is_current' => $term['is_current'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        // Backfill any existing students without an academic year
+        if (DB::getSchemaBuilder()->hasColumn('students', 'academic_year_id')) {
+            DB::table('students')
+                ->whereNull('academic_year_id')
+                ->update(['academic_year_id' => $defaultYearId, 'updated_at' => $now]);
+        }
+
+        // Default School Grading System (A: 80-100%, B: 70-79%, C: 60-69%, D: 50-59%, E: 0-49%)
+        $hasDefaultScale = DB::table('grading_scales')->where('is_default', true)->exists();
+        $scaleId = $this->upsertByKey('grading_scales', ['name' => 'Standard School Grading System'], [
+            'is_default' => ! $hasDefaultScale ? true : (bool) DB::table('grading_scales')->where('name', 'Standard School Grading System')->value('is_default'),
+            'description' => 'Default percentage-based grading scale (A: 80–100%, B: 70–79%, C: 60–69%, D: 50–59%, E: 0–49%).',
+        ], $now);
+
+        $defaultBands = [
+            ['grade' => 'A', 'min_score' => '80.00', 'max_score' => '100.00', 'points' => '5.00', 'remark' => 'Excellent'],
+            ['grade' => 'B', 'min_score' => '70.00', 'max_score' => '79.00', 'points' => '4.00', 'remark' => 'Very Good'],
+            ['grade' => 'C', 'min_score' => '60.00', 'max_score' => '69.00', 'points' => '3.00', 'remark' => 'Good'],
+            ['grade' => 'D', 'min_score' => '50.00', 'max_score' => '59.00', 'points' => '2.00', 'remark' => 'Fair'],
+            ['grade' => 'E', 'min_score' => '0.00', 'max_score' => '49.00', 'points' => '1.00', 'remark' => 'Needs Improvement'],
+        ];
+
+        foreach ($defaultBands as $band) {
+            $this->upsertByKey('grading_scale_bands', [
+                'grading_scale_id' => $scaleId,
+                'grade' => $band['grade'],
+            ], [
+                'min_score' => $band['min_score'],
+                'max_score' => $band['max_score'],
+                'points' => $band['points'],
+                'remark' => $band['remark'],
+            ], $now);
+        }
     }
 
     /**

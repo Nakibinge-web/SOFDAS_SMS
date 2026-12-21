@@ -11,6 +11,7 @@ class StudentResource extends JsonResource
     {
         $stream = $this->relationLoaded('stream') ? $this->stream : null;
         $schoolClass = ($stream && $stream->relationLoaded('schoolClass')) ? $stream->schoolClass : null;
+        $academicYear = $this->relationLoaded('academicYear') ? $this->academicYear : null;
 
         return [
             'id' => $this->id,
@@ -28,6 +29,12 @@ class StudentResource extends JsonResource
             'address' => $this->address,
             'photo_url' => $this->photo_url,
             'stream_id' => $this->stream_id,
+            'academic_year_id' => $this->academic_year_id,
+            'academic_year' => $academicYear ? [
+                'id' => $academicYear->id,
+                'name' => $academicYear->name,
+                'is_current' => (bool) $academicYear->is_current,
+            ] : null,
             'class_id' => $schoolClass?->id ?? $stream?->class_id,
             'stream' => $stream ? [
                 'id' => $stream->id,

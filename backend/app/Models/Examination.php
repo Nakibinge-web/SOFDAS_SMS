@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Examination extends Model
 {
+    protected $table = 'exams';
+
     protected $fillable = [
         'name',
         'academic_year_id',
@@ -44,6 +46,6 @@ class Examination extends Model
 
     public function results(): HasMany
     {
-        return $this->hasMany(ExamResult::class);
+        return $this->hasMany(ExamResult::class, 'examination_id');
     }
 }

@@ -16,6 +16,7 @@ class Student extends Model
     protected $fillable = [
         'user_id',
         'stream_id',
+        'academic_year_id',
         'admission_number',
         'first_name',
         'middle_name',
@@ -52,6 +53,11 @@ class Student extends Model
     public function stream(): BelongsTo
     {
         return $this->belongsTo(Stream::class, 'stream_id');
+    }
+
+    public function academicYear(): BelongsTo
+    {
+        return $this->belongsTo(AcademicYear::class, 'academic_year_id');
     }
 
     public function subjects(): BelongsToMany

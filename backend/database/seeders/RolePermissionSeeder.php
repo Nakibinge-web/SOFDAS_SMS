@@ -39,13 +39,23 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'teachers.delete', 'module' => 'teachers', 'display_name' => 'Delete Teachers', 'description' => 'Deactivate or remove teacher records.'],
             ['name' => 'teachers.assign', 'module' => 'teachers', 'display_name' => 'Assign Teachers', 'description' => 'Assign teachers to subjects and streams.'],
 
-            // Academic Structure (Classes, Streams, Subjects)
+            // Academic Structure (Academic Years, Terms, Classes, Streams, Subjects, Grading)
+            ['name' => 'academic.view', 'module' => 'academics', 'display_name' => 'View Academic Structure', 'description' => 'View academic years, terms, and school academic structure.'],
+            ['name' => 'academic.manage', 'module' => 'academics', 'display_name' => 'Configure Academic Structure', 'description' => 'Create and configure academic years, terms, and school academic structure.'],
+            ['name' => 'grading.view', 'module' => 'academics', 'display_name' => 'View Grading System', 'description' => 'View grading scales and grade boundaries.'],
+            ['name' => 'grading.manage', 'module' => 'academics', 'display_name' => 'Manage Grading System', 'description' => 'Configure school grading scales and grade boundaries.'],
             ['name' => 'classes.view', 'module' => 'academics', 'display_name' => 'View Classes', 'description' => 'View classes and capacities.'],
             ['name' => 'classes.manage', 'module' => 'academics', 'display_name' => 'Manage Classes', 'description' => 'Create, update, and remove classes.'],
             ['name' => 'streams.view', 'module' => 'academics', 'display_name' => 'View Streams', 'description' => 'View class streams and student allocations.'],
             ['name' => 'streams.manage', 'module' => 'academics', 'display_name' => 'Manage Streams', 'description' => 'Create, update, and remove streams.'],
             ['name' => 'subjects.view', 'module' => 'academics', 'display_name' => 'View Subjects', 'description' => 'View subjects catalog.'],
             ['name' => 'subjects.manage', 'module' => 'academics', 'display_name' => 'Manage Subjects', 'description' => 'Create, update, and remove subjects.'],
+
+            // Examinations & Results
+            ['name' => 'exams.view', 'module' => 'examinations', 'display_name' => 'View Examinations', 'description' => 'View school examinations and schedules.'],
+            ['name' => 'exams.manage', 'module' => 'examinations', 'display_name' => 'Manage Examinations', 'description' => 'Create, update, publish, and delete examinations.'],
+            ['name' => 'results.view', 'module' => 'examinations', 'display_name' => 'View Exam Results & Report Cards', 'description' => 'View student marks, report cards, performance analytics, and academic history.'],
+            ['name' => 'results.record', 'module' => 'examinations', 'display_name' => 'Record Student Marks', 'description' => 'Record and update student examination marks.'],
 
             // Admissions
             ['name' => 'admissions.view', 'module' => 'admissions', 'display_name' => 'View Admissions', 'description' => 'View admission applications and records.'],
@@ -109,6 +119,8 @@ class RolePermissionSeeder extends Seeder
                 'is_system' => true,
                 'permissions' => [
                     'students.view',
+                    'academic.view',
+                    'grading.view',
                     'classes.view',
                     'streams.view',
                     'admissions.view',
@@ -125,6 +137,11 @@ class RolePermissionSeeder extends Seeder
                 'permissions' => [
                     'students.view',
                     'teachers.view',
+                    'academic.view',
+                    'grading.view',
+                    'exams.view',
+                    'results.view',
+                    'results.record',
                     'classes.view',
                     'streams.view',
                     'subjects.view',
@@ -139,6 +156,10 @@ class RolePermissionSeeder extends Seeder
                 'is_system' => true,
                 'permissions' => [
                     'students.view',
+                    'academic.view',
+                    'grading.view',
+                    'exams.view',
+                    'results.view',
                     'classes.view',
                     'streams.view',
                     'subjects.view',
@@ -154,6 +175,11 @@ class RolePermissionSeeder extends Seeder
                     'students.view',
                     'students.update',
                     'teachers.view',
+                    'academic.view',
+                    'grading.view',
+                    'exams.view',
+                    'results.view',
+                    'results.record',
                     'classes.view',
                     'streams.view',
                     'subjects.view',

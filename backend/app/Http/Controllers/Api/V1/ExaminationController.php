@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicTerm;
 use App\Models\Examination;
 use App\Models\GradingScale;
 use App\Services\ExaminationService;
@@ -18,7 +19,9 @@ class ExaminationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Examination::query()->with(['academicYear', 'academicTerm', 'gradingScale.bands']);
+        $query = Examination::query()
+            ->with(['academicYear', 'academicTerm', 'gradingScale.bands'])
+            ->withCount('results');
 
         if ($yearId = $request->query('academic_year_id')) {
             $query->where('academic_year_id', $yearId);
@@ -30,7 +33,7 @@ class ExaminationController extends Controller
             $query->where('status', $status);
         }
 
-        return $this->successResponse($query->latest('start_date')->get(), 'Examinations retrieved.');
+        return $this->successResponse($query->latest('start_date')->latest('id')->get(), 'Examinations retrieved.');
     }
 
     public function store(Request $request): JsonResponse
@@ -46,6 +49,15 @@ class ExaminationController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $termBelongsToYear = AcademicTerm::query()
+            ->where('id', $validated['academic_term_id'])
+            ->where('academic_year_id', $validated['academic_year_id'])
+            ->exists();
+
+        if (! $termBelongsToYear) {
+            return $this->errorResponse('The selected academic term does not belong to the chosen academic year.', 422);
+        }
+
         $scaleId = $validated['grading_scale_id']
             ?? GradingScale::query()->where('is_default', true)->value('id')
             ?? GradingScale::query()->value('id');
@@ -56,27 +68,35 @@ class ExaminationController extends Controller
 
         $exam = Examination::query()->create([
             'name' => trim($validated['name']),
-            'academic_year_id' => $validated['academic_year_id'],
-            'academic_term_id' => $validated['academic_term_id'],
-            'grading_scale_id' => $scaleId,
+            'academic_year_id' => (int) $validated['academic_year_id'],
+            'academic_term_id' => (int) $validated['academic_term_id'],
+            'grading_scale_id' => (int) $scaleId,
             'start_date' => $validated['start_date'],
             'end_date' => $validated['end_date'],
             'status' => $validated['status'] ?? 'scheduled',
-            'description' => $validated['description'] ?? null,
+            'description' => ! empty($validated['description']) ? trim((string) $validated['description']) : null,
         ]);
 
-        return $this->successResponse($exam->load(['academicYear', 'academicTerm', 'gradingScale.bands']), 'Examination created.', 201);
+        return $this->successResponse(
+            $exam->load(['academicYear', 'academicTerm', 'gradingScale.bands'])->loadCount('results'),
+            'Examination created.',
+            201
+        );
     }
 
     public function show(Examination $examination): JsonResponse
     {
-        return $this->successResponse($examination->load(['academicYear', 'academicTerm', 'gradingScale.bands']));
+        return $this->successResponse(
+            $examination->load(['academicYear', 'academicTerm', 'gradingScale.bands'])->loadCount('results')
+        );
     }
 
     public function update(Request $request, Examination $examination): JsonResponse
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'academic_year_id' => ['sometimes', 'required', 'exists:academic_years,id'],
+            'academic_term_id' => ['sometimes', 'required', 'exists:academic_terms,id'],
             'grading_scale_id' => ['sometimes', 'exists:grading_scales,id'],
             'start_date' => ['sometimes', 'required', 'date'],
             'end_date' => ['sometimes', 'required', 'date', 'after_or_equal:start_date'],
@@ -84,9 +104,33 @@ class ExaminationController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $targetYearId = $validated['academic_year_id'] ?? $examination->academic_year_id;
+        $targetTermId = $validated['academic_term_id'] ?? $examination->academic_term_id;
+
+        if (isset($validated['academic_year_id']) || isset($validated['academic_term_id'])) {
+            $termBelongsToYear = AcademicTerm::query()
+                ->where('id', $targetTermId)
+                ->where('academic_year_id', $targetYearId)
+                ->exists();
+
+            if (! $termBelongsToYear) {
+                return $this->errorResponse('The selected academic term does not belong to the chosen academic year.', 422);
+            }
+        }
+
+        $scaleChanged = isset($validated['grading_scale_id'])
+            && (int) $validated['grading_scale_id'] !== (int) $examination->grading_scale_id;
+
         $examination->update($validated);
 
-        return $this->successResponse($examination->fresh(['academicYear', 'academicTerm', 'gradingScale.bands']), 'Examination updated.');
+        if ($scaleChanged) {
+            $this->examinationService->recalculateExamGrades($examination->fresh());
+        }
+
+        return $this->successResponse(
+            $examination->fresh(['academicYear', 'academicTerm', 'gradingScale.bands'])->loadCount('results'),
+            'Examination updated.'
+        );
     }
 
     public function destroy(Examination $examination): JsonResponse

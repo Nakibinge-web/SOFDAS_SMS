@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Camera, Eye, Pencil, Plus, Search, Upload, UserX } from 'lucide-react';
-import { classesApi, studentsApi, subjectsApi } from '../../api/endpoints';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Camera, Eye, FileText, Pencil, Plus, Search, Upload, UserX } from 'lucide-react';
+import { academicYearsApi, classesApi, studentsApi, subjectsApi } from '../../api/endpoints';
 import { extractApiError } from '../../api/client';
-import type { PaginationMeta, SchoolClass, Student, Subject } from '../../types';
+import type { AcademicYear, PaginationMeta, SchoolClass, Student, Subject } from '../../types';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Badge, statusTone } from '../../components/Badge';
 import { Modal } from '../../components/Modal';
@@ -10,6 +11,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
 import { formatDate } from '../../utils/format';
 
 export function StudentsPage() {
@@ -20,13 +22,19 @@ export function StudentsPage() {
   const [meta, setMeta] = useState<PaginationMeta | undefined>();
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [classFilter, setClassFilter] = useState('');
+  const [streamFilter, setStreamFilter] = useState('');
+  const [academicYearFilter, setAcademicYearFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
+
+  const studentFormRef = useRef<HTMLFormElement>(null);
+  const csvFormRef = useRef<HTMLFormElement>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
@@ -49,6 +57,7 @@ export function StudentsPage() {
     address: '',
     class_id: '',
     stream_id: '',
+    academic_year_id: '',
     enrollment_date: new Date().toISOString().slice(0, 10),
     status: 'active',
     create_user_account: false,
@@ -65,6 +74,8 @@ export function StudentsPage() {
       const { data } = await studentsApi.list({
         search: debouncedSearch || undefined,
         class_id: classFilter || undefined,
+        stream_id: streamFilter || undefined,
+        academic_year_id: academicYearFilter || undefined,
         status: statusFilter || undefined,
         page,
       });
@@ -75,7 +86,7 @@ export function StudentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, classFilter, statusFilter, page, toast]);
+  }, [debouncedSearch, classFilter, streamFilter, academicYearFilter, statusFilter, page, toast]);
 
   useEffect(() => {
     loadStudents();
@@ -84,7 +95,10 @@ export function StudentsPage() {
   useEffect(() => {
     classesApi.list().then((r) => setClasses(r.data.data)).catch(() => {});
     subjectsApi.list().then((r) => setSubjects(r.data.data)).catch(() => {});
+    academicYearsApi.list().then((r) => setAcademicYears(r.data.data)).catch(() => {});
   }, []);
+
+  const currentAcademicYear = academicYears.find((y) => y.is_current) ?? academicYears[0];
 
   const openCreate = () => {
     setEditing(null);
@@ -100,6 +114,7 @@ export function StudentsPage() {
       address: '',
       class_id: '',
       stream_id: '',
+      academic_year_id: currentAcademicYear ? String(currentAcademicYear.id) : '',
       enrollment_date: new Date().toISOString().slice(0, 10),
       status: 'active',
       create_user_account: false,
@@ -126,6 +141,11 @@ export function StudentsPage() {
       address: s.address || '',
       class_id: s.class_id ? String(s.class_id) : '',
       stream_id: s.stream_id ? String(s.stream_id) : '',
+      academic_year_id: s.academic_year_id
+        ? String(s.academic_year_id)
+        : currentAcademicYear
+          ? String(currentAcademicYear.id)
+          : '',
       enrollment_date: s.enrollment_date,
       status: s.status,
       create_user_account: false,
@@ -147,8 +167,66 @@ export function StudentsPage() {
     }));
   };
 
+  const { validate: validateStudentForm } = useJqueryValidation(studentFormRef, {
+    enabled: formOpen,
+    rules: {
+      first_name: { required: true, maxlength: 100 },
+      last_name: { required: true, maxlength: 100 },
+      gender: { required: true },
+      date_of_birth: { required: true, pastDate: true },
+      email: {
+        required: {
+          depends: () =>
+            Boolean(
+              studentFormRef.current?.querySelector<HTMLInputElement>(
+                'input[name="create_user_account"]',
+              )?.checked,
+            ),
+        },
+        email: true,
+      },
+      phone: { phoneNumber: true },
+      academic_year_id: { required: true },
+      enrollment_date: { required: true, dateISO: true },
+      address: { maxlength: 255 },
+      guardian_name: { maxlength: 150 },
+      guardian_phone: { phoneNumber: true },
+      guardian_email: { email: true },
+    },
+    messages: {
+      first_name: { required: 'Please enter the student\'s first name.' },
+      last_name: { required: 'Please enter the student\'s last name.' },
+      gender: { required: 'Please select a gender.' },
+      date_of_birth: {
+        required: 'Please enter the date of birth.',
+        pastDate: 'Date of birth must be in the past.',
+      },
+      email: {
+        required: 'Student email is required when creating a login account.',
+        email: 'Please enter a valid student email address.',
+      },
+      academic_year_id: { required: 'Please attach the student to an academic year.' },
+      enrollment_date: { required: 'Please enter an enrollment date.' },
+      guardian_email: { email: 'Please enter a valid guardian email address.' },
+    },
+  });
+
+  const { validate: validateCsvForm } = useJqueryValidation(csvFormRef, {
+    enabled: csvOpen,
+    rules: {
+      csv_file: { required: true, csvFile: true },
+    },
+    messages: {
+      csv_file: {
+        required: 'Please select a CSV file to import.',
+        csvFile: 'Please select a valid .csv file.',
+      },
+    },
+  });
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateStudentForm()) return;
     setSubmitting(true);
     try {
       const payload: Record<string, any> = {
@@ -162,6 +240,7 @@ export function StudentsPage() {
         phone: form.phone || null,
         address: form.address || null,
         stream_id: form.stream_id ? Number(form.stream_id) : null,
+        academic_year_id: form.academic_year_id ? Number(form.academic_year_id) : null,
         guardian_name: form.guardian_name || null,
         guardian_phone: form.guardian_phone || null,
         guardian_email: form.guardian_email || null,
@@ -212,7 +291,7 @@ export function StudentsPage() {
 
   const handleCsvImport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!csvFile) return;
+    if (!validateCsvForm() || !csvFile) return;
     setSubmitting(true);
     try {
       const { data } = await studentsApi.importCsv(csvFile);
@@ -243,6 +322,12 @@ export function StudentsPage() {
   };
 
   const selectedClass = classes.find((c) => String(c.id) === form.class_id);
+  const filterClassObj = classes.find((c) => String(c.id) === classFilter);
+  const filterStreams = filterClassObj
+    ? (filterClassObj.streams ?? []).map((st) => ({ id: st.id, label: st.name }))
+    : classes.flatMap((c) =>
+        (c.streams ?? []).map((st) => ({ id: st.id, label: `${c.name} — ${st.name}` }))
+      );
 
   const columns: Column<Student>[] = [
     {
@@ -268,11 +353,23 @@ export function StudentsPage() {
       key: 'class',
       header: 'Class & Stream',
       render: (s) => (
-        <span>
-          {s.school_class?.name ?? 'Unassigned'}
-          {s.stream ? ` (${s.stream.name})` : ''}
-        </span>
+        <div>
+          <span className="font-medium text-slate-800">
+            {s.school_class?.name ?? 'Unassigned'}
+            {s.stream ? ` (${s.stream.name})` : ''}
+          </span>
+        </div>
       ),
+    },
+    {
+      key: 'academic_year',
+      header: 'Academic Year',
+      render: (s) =>
+        s.academic_year ? (
+          <Badge tone={s.academic_year.is_current ? 'indigo' : 'slate'}>{s.academic_year.name}</Badge>
+        ) : (
+          <span className="text-xs text-slate-400">Unassigned</span>
+        ),
     },
     { key: 'gender', header: 'Gender', render: (s) => <span className="capitalize">{s.gender}</span> },
     {
@@ -366,8 +463,9 @@ export function StudentsPage() {
           />
         </div>
         <select
+          aria-label="Filter by class"
           value={classFilter}
-          onChange={(e) => { setClassFilter(e.target.value); setPage(1); }}
+          onChange={(e) => { setClassFilter(e.target.value); setStreamFilter(''); setPage(1); }}
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
         >
           <option value="">All Classes</option>
@@ -376,6 +474,31 @@ export function StudentsPage() {
           ))}
         </select>
         <select
+          aria-label="Filter by stream"
+          value={streamFilter}
+          onChange={(e) => { setStreamFilter(e.target.value); setPage(1); }}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
+          <option value="">All Streams</option>
+          {filterStreams.map((st) => (
+            <option key={st.id} value={st.id}>{st.label}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by academic year"
+          value={academicYearFilter}
+          onChange={(e) => { setAcademicYearFilter(e.target.value); setPage(1); }}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
+          <option value="">All Academic Years</option>
+          {academicYears.map((yr) => (
+            <option key={yr.id} value={yr.id}>
+              {yr.name}{yr.is_current ? ' (Current)' : ''}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -383,10 +506,25 @@ export function StudentsPage() {
           <option value="">All Statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-          <option value="graduated">Graduated</option>
           <option value="transferred">Transferred</option>
           <option value="suspended">Suspended</option>
         </select>
+        {(search || classFilter || streamFilter || academicYearFilter || statusFilter) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setClassFilter('');
+              setStreamFilter('');
+              setAcademicYearFilter('');
+              setStatusFilter('');
+              setPage(1);
+            }}
+            className="text-xs font-medium text-blue-600 hover:underline px-2"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
       <DataTable
@@ -400,39 +538,41 @@ export function StudentsPage() {
       />
 
       <Modal open={formOpen} title={editing ? 'Edit Student' : 'Register New Student'} onClose={() => setFormOpen(false)}>
-        <form onSubmit={handleSave} className="space-y-4">
+        <form ref={studentFormRef} onSubmit={handleSave} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">First Name *</label>
-              <input required value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="student-first-name" className="block text-xs font-medium text-slate-700 mb-1">First Name *</label>
+              <input id="student-first-name" name="first_name" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Last Name *</label>
-              <input required value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="student-last-name" className="block text-xs font-medium text-slate-700 mb-1">Last Name *</label>
+              <input id="student-last-name" name="last_name" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Gender *</label>
-              <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <label htmlFor="student-gender" className="block text-xs font-medium text-slate-700 mb-1">Gender *</label>
+              <select id="student-gender" name="gender" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 <option value="male">Male</option>
                 <option value="female">Female</option>
                 <option value="other">Other</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Date of Birth *</label>
-              <input type="date" required value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="student-dob" className="block text-xs font-medium text-slate-700 mb-1">Date of Birth *</label>
+              <input id="student-dob" name="date_of_birth" type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="student-email" className="block text-xs font-medium text-slate-700 mb-1">Email</label>
+              <input id="student-email" name="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
-              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="student-phone" className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
+              <input id="student-phone" name="phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Class</label>
+              <label htmlFor="student-class-id" className="block text-xs font-medium text-slate-700 mb-1">Class</label>
               <select
+                id="student-class-id"
+                name="class_id"
                 value={form.class_id}
                 onChange={(e) => setForm({ ...form, class_id: e.target.value, stream_id: '' })}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -442,8 +582,10 @@ export function StudentsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Stream</label>
+              <label htmlFor="student-stream-id" className="block text-xs font-medium text-slate-700 mb-1">Stream</label>
               <select
+                id="student-stream-id"
+                name="stream_id"
                 value={form.stream_id}
                 onChange={(e) => setForm({ ...form, stream_id: e.target.value })}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -453,15 +595,31 @@ export function StudentsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Enrollment Date</label>
-              <input type="date" value={form.enrollment_date} onChange={(e) => setForm({ ...form, enrollment_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="student-academic-year-id" className="block text-xs font-medium text-slate-700 mb-1">Academic Year *</label>
+              <select
+                id="student-academic-year-id"
+                name="academic_year_id"
+                value={form.academic_year_id}
+                onChange={(e) => setForm({ ...form, academic_year_id: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="">Select academic year *</option>
+                {academicYears.map((yr) => (
+                  <option key={yr.id} value={yr.id}>
+                    {yr.name}{yr.is_current ? ' (Current)' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <label htmlFor="student-enrollment-date" className="block text-xs font-medium text-slate-700 mb-1">Enrollment Date *</label>
+              <input id="student-enrollment-date" name="enrollment_date" type="date" value={form.enrollment_date} onChange={(e) => setForm({ ...form, enrollment_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="student-status" className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+              <select id="student-status" name="status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
-                <option value="graduated">Graduated</option>
                 <option value="transferred">Transferred</option>
                 <option value="suspended">Suspended</option>
               </select>
@@ -469,21 +627,29 @@ export function StudentsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>
-            <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label htmlFor="student-address" className="block text-xs font-medium text-slate-700 mb-1">Address</label>
+            <input id="student-address" name="address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <p className="text-xs font-semibold uppercase text-slate-600">Guardian Contact</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input placeholder="Guardian Full Name" value={form.guardian_name} onChange={(e) => setForm({ ...form, guardian_name: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-              <input placeholder="Guardian Phone" value={form.guardian_phone} onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-              <input type="email" placeholder="Guardian Email" value={form.guardian_email} onChange={(e) => setForm({ ...form, guardian_email: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-              <select value={form.guardian_relationship} onChange={(e) => setForm({ ...form, guardian_relationship: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="father">Father</option>
-                <option value="mother">Mother</option>
-                <option value="guardian">Guardian</option>
-              </select>
+              <div>
+                <input name="guardian_name" placeholder="Guardian Full Name" value={form.guardian_name} onChange={(e) => setForm({ ...form, guardian_name: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <input name="guardian_phone" placeholder="Guardian Phone" value={form.guardian_phone} onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <input name="guardian_email" type="email" placeholder="Guardian Email" value={form.guardian_email} onChange={(e) => setForm({ ...form, guardian_email: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <select name="guardian_relationship" value={form.guardian_relationship} onChange={(e) => setForm({ ...form, guardian_relationship: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="father">Father</option>
+                  <option value="mother">Mother</option>
+                  <option value="guardian">Guardian</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -515,6 +681,7 @@ export function StudentsPage() {
           {!editing && (
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input
+                name="create_user_account"
                 type="checkbox"
                 checked={form.create_user_account}
                 onChange={(e) => setForm({ ...form, create_user_account: e.target.checked })}
@@ -570,6 +737,7 @@ export function StudentsPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
+              <div><span className="text-slate-500">Academic Year:</span> <strong className="text-slate-900">{profileModal.student.academic_year?.name || 'Unassigned'}</strong></div>
               <div><span className="text-slate-500">DOB:</span> {formatDate(profileModal.student.date_of_birth)}</div>
               <div><span className="text-slate-500">Gender:</span> <span className="capitalize">{profileModal.student.gender}</span></div>
               <div><span className="text-slate-500">Email:</span> {profileModal.student.email || '—'}</div>
@@ -611,26 +779,82 @@ export function StudentsPage() {
                 Rate: <strong>{profileModal.history.attendance_summary.attendance_rate}%</strong> ({profileModal.history.attendance_summary.present} present, {profileModal.history.attendance_summary.absent} absent, {profileModal.history.attendance_summary.late} late)
               </p>
             </div>
+
+            <div className="border-t border-slate-100 pt-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold text-slate-900">Academic History &amp; Examinations</h4>
+                <Link
+                  to={`/examinations?tab=history&studentId=${profileModal.student.id}`}
+                  onClick={() => setProfileModal(null)}
+                  className="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Open Full History →
+                </Link>
+              </div>
+              {profileModal.history.exam_history?.length ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="rounded-lg bg-slate-50 px-3 py-2">
+                      <span className="text-slate-500 block">Exams Taken</span>
+                      <strong className="text-slate-900">{profileModal.history.academic_summary?.exams_taken ?? 0}</strong>
+                    </div>
+                    <div className="rounded-lg bg-blue-50/70 px-3 py-2">
+                      <span className="text-blue-700 block">Cumulative Avg</span>
+                      <strong className="text-blue-900">{profileModal.history.academic_summary?.cumulative_average_percentage ?? '0.00'}%</strong>
+                    </div>
+                    <div className="rounded-lg bg-emerald-50/70 px-3 py-2">
+                      <span className="text-emerald-700 block">Overall Grade</span>
+                      <strong className="text-emerald-900">{profileModal.history.academic_summary?.overall_grade ?? 'N/A'}</strong>
+                    </div>
+                  </div>
+                  {profileModal.history.exam_history.map((ex: any) => (
+                    <div key={ex.examination_id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-900">{ex.examination_name}</p>
+                        <p className="text-slate-500">
+                          {ex.academic_year || '—'} • {ex.academic_term || '—'} • Total: {Number(ex.total_marks).toFixed(1)}/{Number(ex.total_max_marks).toFixed(0)} • Avg: <strong>{Number(ex.average_percentage).toFixed(2)}%</strong>
+                          {ex.class_rank ? ` • Rank #${ex.class_rank}/${ex.class_size}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Badge tone="indigo">Grade {ex.overall_grade}</Badge>
+                        <Link
+                          to={`/examinations?tab=report-cards&examId=${ex.examination_id}&studentId=${profileModal.student.id}`}
+                          onClick={() => setProfileModal(null)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                        >
+                          <FileText className="h-3 w-3" /> Report Card
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">No examination results recorded for this student yet.</p>
+              )}
+            </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={csvOpen} title="Import Students from CSV" onClose={() => setCsvOpen(false)} maxWidth="max-w-lg">
-        <form onSubmit={handleCsvImport} className="space-y-4">
+      <Modal open={csvOpen} title="Import Students from CSV" onClose={() => { setCsvOpen(false); setCsvFile(null); }} maxWidth="max-w-lg">
+        <form ref={csvFormRef} onSubmit={handleCsvImport} noValidate className="space-y-4">
           <p className="text-xs text-slate-600">
             Upload a CSV file with headers: <code className="bg-slate-100 px-1 py-0.5 rounded">first_name,last_name,gender,date_of_birth,email,phone,address,stream_id,guardian_name,guardian_phone</code>.
             Admission numbers are generated automatically.
           </p>
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            required
-            onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
-            className="w-full rounded-lg border border-slate-300 p-2 text-sm"
-          />
+          <div>
+            <input
+              name="csv_file"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
+              className="w-full rounded-lg border border-slate-300 p-2 text-sm"
+            />
+          </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCsvOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
-            <button type="submit" disabled={submitting || !csvFile} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">
+            <button type="button" onClick={() => { setCsvOpen(false); setCsvFile(null); }} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
+            <button type="submit" disabled={submitting} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {submitting ? 'Importing...' : 'Import CSV'}
             </button>
           </div>

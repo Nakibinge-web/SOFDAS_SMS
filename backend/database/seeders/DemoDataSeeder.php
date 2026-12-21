@@ -86,10 +86,12 @@ class DemoDataSeeder extends Seeder
         ], $now);
         $this->attachRole($studentUser3Id, $roleIds['student'], $schoolAdminId, $now);
 
-        // Fetch seeded Senior 1..6 classes, streams, and subjects
+        // Fetch seeded Senior 1..6 classes, streams, subjects, and current academic year
         $classIds = DB::table('classes')->pluck('id', 'code')->map(fn ($id) => (int) $id)->all();
         $streamIds = DB::table('streams')->pluck('id', 'code')->map(fn ($id) => (int) $id)->all();
         $subjectIds = DB::table('subjects')->pluck('id', 'code')->map(fn ($id) => (int) $id)->all();
+        $currentAcademicYearId = DB::table('academic_years')->where('is_current', true)->value('id')
+            ?? DB::table('academic_years')->value('id');
 
         $senior1Id = $classIds['S1'];
         $senior2Id = $classIds['S2'];
@@ -216,10 +218,11 @@ class DemoDataSeeder extends Seeder
             'status' => 'active',
         ], $now);
 
-        // 2. STUDENTS (one-to-many from streams)
+        // 2. STUDENTS (one-to-many from streams & attached to academic year)
         $student1Id = $this->upsertByKey('students', ['admission_number' => 'SMS-2026-0001'], [
             'user_id' => $studentUser1Id,
             'stream_id' => $s1EastId,
+            'academic_year_id' => $currentAcademicYearId,
             'first_name' => 'Daniel',
             'middle_name' => null,
             'last_name' => 'Mukasa',
@@ -240,6 +243,7 @@ class DemoDataSeeder extends Seeder
         $student2Id = $this->upsertByKey('students', ['admission_number' => 'SMS-2026-0002'], [
             'user_id' => $studentUser2Id,
             'stream_id' => $s3EastId,
+            'academic_year_id' => $currentAcademicYearId,
             'first_name' => 'Faith',
             'middle_name' => null,
             'last_name' => 'Mukasa',
@@ -260,6 +264,7 @@ class DemoDataSeeder extends Seeder
         $student3Id = $this->upsertByKey('students', ['admission_number' => 'SMS-2026-0003'], [
             'user_id' => $studentUser3Id,
             'stream_id' => $s1WestId,
+            'academic_year_id' => $currentAcademicYearId,
             'first_name' => 'Brian',
             'middle_name' => null,
             'last_name' => 'Okello',
@@ -558,6 +563,69 @@ class DemoDataSeeder extends Seeder
                 ],
                 array_merge($row, ['created_at' => $now, 'updated_at' => $now])
             );
+        }
+
+        // 18. EXAMS & EXAM RESULTS (sample data for examinations, report cards, performance, and history)
+        $thirdTermId = DB::table('academic_terms')
+            ->where('academic_year_id', $currentAcademicYearId)
+            ->where('term_number', 3)
+            ->value('id');
+        $defaultScaleId = DB::table('grading_scales')->where('is_default', true)->value('id')
+            ?? DB::table('grading_scales')->value('id');
+
+        if ($currentAcademicYearId && $thirdTermId && $defaultScaleId) {
+            $examId = $this->upsertByKey('exams', ['name' => 'End of Third Term Examinations 2026'], [
+                'academic_year_id' => $currentAcademicYearId,
+                'academic_term_id' => $thirdTermId,
+                'grading_scale_id' => $defaultScaleId,
+                'start_date' => '2026-11-23',
+                'end_date' => '2026-12-04',
+                'status' => 'published',
+                'description' => 'End of year summative examinations across core secondary subjects.',
+            ], $now);
+
+            $sampleMarks = [
+                // Daniel Mukasa (Senior 1)
+                [$student1Id, $senior1Id, $mathId, 86, 'A', 5.0, 'Excellent'],
+                [$student1Id, $senior1Id, $engId, 78, 'B', 4.0, 'Very Good'],
+                [$student1Id, $senior1Id, $phyId, 82, 'A', 5.0, 'Excellent'],
+                [$student1Id, $senior1Id, $chmId, 74, 'B', 4.0, 'Very Good'],
+                [$student1Id, $senior1Id, $bioId, 68, 'C', 3.0, 'Good'],
+                // Brian Okello (Senior 1)
+                [$student3Id, $senior1Id, $mathId, 72, 'B', 4.0, 'Very Good'],
+                [$student3Id, $senior1Id, $engId, 65, 'C', 3.0, 'Good'],
+                [$student3Id, $senior1Id, $phyId, 58, 'D', 2.0, 'Fair'],
+                [$student3Id, $senior1Id, $chmId, 46, 'E', 1.0, 'Needs Improvement'],
+                [$student3Id, $senior1Id, $bioId, 62, 'C', 3.0, 'Good'],
+                // Faith Mukasa (Senior 3)
+                [$student2Id, $senior3Id, $mathId, 91, 'A', 5.0, 'Excellent'],
+                [$student2Id, $senior3Id, $engId, 84, 'A', 5.0, 'Excellent'],
+                [$student2Id, $senior3Id, $phyId, 88, 'A', 5.0, 'Excellent'],
+                [$student2Id, $senior3Id, $chmId, 79, 'B', 4.0, 'Very Good'],
+                [$student2Id, $senior3Id, $bioId, 85, 'A', 5.0, 'Excellent'],
+            ];
+
+            foreach ($sampleMarks as [$sId, $cId, $subId, $score, $grade, $pts, $remark]) {
+                DB::table('exam_results')->updateOrInsert(
+                    [
+                        'examination_id' => $examId,
+                        'student_id' => $sId,
+                        'subject_id' => $subId,
+                    ],
+                    [
+                        'school_class_id' => $cId,
+                        'marks' => number_format($score, 2, '.', ''),
+                        'max_marks' => '100.00',
+                        'percentage' => number_format($score, 2, '.', ''),
+                        'grade' => $grade,
+                        'points' => number_format($pts, 2, '.', ''),
+                        'remark' => $remark,
+                        'recorded_by' => $teacherUser1Id,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]
+                );
+            }
         }
     }
 

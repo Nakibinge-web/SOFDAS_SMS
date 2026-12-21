@@ -10,6 +10,7 @@ use App\Services\StaffService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
@@ -19,7 +20,7 @@ class StaffController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Staff::query()->with(['user.roles']);
+        $query = Staff::query()->with(['user.roles', 'user.teacher.subjects', 'user.teacher.streams.schoolClass']);
 
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($q) use ($search) {
@@ -57,7 +58,7 @@ class StaffController extends Controller
 
     public function show(Staff $staff): JsonResponse
     {
-        $staff->load(['user.roles']);
+        $staff->load(['user.roles', 'user.teacher.subjects', 'user.teacher.streams.schoolClass']);
 
         return $this->successResponse(new StaffResource($staff), 'Staff retrieved successfully.');
     }
@@ -67,6 +68,8 @@ class StaffController extends Controller
         $validated = $request->validate([
             'first_name' => ['sometimes', 'required', 'string', 'max:80'],
             'last_name' => ['sometimes', 'required', 'string', 'max:80'],
+            'email' => ['sometimes', 'required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($staff->user_id)],
+            'password' => ['nullable', 'string', 'min:8', 'max:100'],
             'staff_category' => ['sometimes', 'required', 'in:teaching,non_teaching'],
             'gender' => ['nullable', 'in:male,female,other'],
             'date_of_birth' => ['nullable', 'date'],
@@ -74,6 +77,7 @@ class StaffController extends Controller
             'address' => ['nullable', 'string', 'max:500'],
             'department' => ['nullable', 'string', 'max:80'],
             'designation' => ['nullable', 'string', 'max:100'],
+            'specialization' => ['nullable', 'string', 'max:120'],
             'qualification' => ['nullable', 'string', 'max:150'],
             'employment_type' => ['nullable', 'in:full_time,part_time,contract'],
             'hire_date' => ['nullable', 'date'],
@@ -95,11 +99,14 @@ class StaffController extends Controller
         return $this->successResponse(new StaffResource($updated), "Staff account is now {$updated->status}.");
     }
 
-    public function destroy(Staff $staff): JsonResponse
+    public function destroy(Request $request, Staff $staff): JsonResponse
     {
-        $this->staffService->update($staff, ['status' => 'inactive']);
-        $staff->delete();
+        if ($staff->user_id === $request->user()?->id) {
+            return $this->errorResponse('You cannot delete your own active account.', 422);
+        }
 
-        return $this->successResponse(null, 'Staff record deactivated and archived.');
+        $this->staffService->delete($staff);
+
+        return $this->successResponse(null, 'Staff member deleted successfully.');
     }
 }

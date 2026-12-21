@@ -1,14 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock, Monitor, UserCircle } from 'lucide-react';
 import { authApi } from '../../api/endpoints';
 import { extractApiError } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Badge, statusTone } from '../../components/Badge';
+import { useJqueryValidation } from '../../hooks/useJqueryValidation';
 
 export function ProfilePage() {
   const { user, refreshUser } = useAuth();
   const toast = useToast();
+
+  const profileFormRef = useRef<HTMLFormElement>(null);
+  const passwordFormRef = useRef<HTMLFormElement>(null);
 
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -30,8 +34,45 @@ export function ProfilePage() {
     }
   }, []);
 
+  const { validate: validateProfile } = useJqueryValidation(profileFormRef, {
+    rules: {
+      name: { required: true, minlength: 2, maxlength: 120 },
+      phone: { phoneNumber: true },
+    },
+    messages: {
+      name: {
+        required: 'Please enter your full name.',
+        minlength: 'Full name must be at least 2 characters.',
+      },
+    },
+  });
+
+  const { validate: validatePassword, resetValidation: resetPasswordValidation } = useJqueryValidation(
+    passwordFormRef,
+    {
+      rules: {
+        current_password: { required: true },
+        password: { required: true, minlength: 8 },
+        password_confirmation: { required: true, minlength: 8, equalTo: '#profile-new-password' },
+      },
+      messages: {
+        current_password: { required: 'Please enter your current password.' },
+        password: {
+          required: 'Please enter a new password.',
+          minlength: 'New password must be at least 8 characters.',
+        },
+        password_confirmation: {
+          required: 'Please confirm your new password.',
+          minlength: 'Confirmation must be at least 8 characters.',
+          equalTo: 'New password and confirmation do not match.',
+        },
+      },
+    },
+  );
+
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateProfile()) return;
     setSavingProfile(true);
     try {
       await authApi.updateProfile({ name, phone: phone || null });
@@ -46,10 +87,12 @@ export function ProfilePage() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validatePassword()) return;
     setSavingPw(true);
     try {
       await authApi.changePassword(pwForm);
       setPwForm({ current_password: '', password: '', password_confirmation: '' });
+      resetPasswordValidation();
       toast.success('Password changed successfully.');
     } catch (err) {
       toast.error(extractApiError(err));
@@ -91,20 +134,23 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <form onSubmit={handleUpdateProfile} className="space-y-4">
+        <form ref={profileFormRef} onSubmit={handleUpdateProfile} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+              <label htmlFor="profile-name" className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
               <input
-                required
+                id="profile-name"
+                name="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Phone Number</label>
+              <label htmlFor="profile-phone" className="block text-xs font-medium text-slate-700 mb-1">Phone Number</label>
               <input
+                id="profile-phone"
+                name="phone"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+1555000100"
@@ -112,8 +158,10 @@ export function ProfilePage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Email Address</label>
+              <label htmlFor="profile-email" className="block text-xs font-medium text-slate-700 mb-1">Email Address</label>
               <input
+                id="profile-email"
+                name="email"
                 disabled
                 value={user?.email || ''}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-500"
@@ -135,11 +183,12 @@ export function ProfilePage() {
           <Lock className="h-4 w-4 text-slate-600" />
           <h2 className="text-base font-semibold text-slate-900">Change Password</h2>
         </div>
-        <form onSubmit={handleChangePassword} className="space-y-3 max-w-md">
+        <form ref={passwordFormRef} onSubmit={handleChangePassword} noValidate className="space-y-3 max-w-md">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Current Password</label>
+            <label htmlFor="profile-current-password" className="block text-xs font-medium text-slate-700 mb-1">Current Password *</label>
             <input
-              required
+              id="profile-current-password"
+              name="current_password"
               type="password"
               value={pwForm.current_password}
               onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
@@ -147,11 +196,11 @@ export function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">New Password</label>
+            <label htmlFor="profile-new-password" className="block text-xs font-medium text-slate-700 mb-1">New Password *</label>
             <input
-              required
+              id="profile-new-password"
+              name="password"
               type="password"
-              minLength={8}
               placeholder="Minimum 8 characters"
               value={pwForm.password}
               onChange={(e) => setPwForm({ ...pwForm, password: e.target.value })}
@@ -159,11 +208,11 @@ export function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Confirm New Password</label>
+            <label htmlFor="profile-confirm-password" className="block text-xs font-medium text-slate-700 mb-1">Confirm New Password *</label>
             <input
-              required
+              id="profile-confirm-password"
+              name="password_confirmation"
               type="password"
-              minLength={8}
               value={pwForm.password_confirmation}
               onChange={(e) => setPwForm({ ...pwForm, password_confirmation: e.target.value })}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"

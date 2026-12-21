@@ -41,7 +41,7 @@ class ExamResultController extends Controller
             $query->where('student_id', $studentId);
         }
 
-        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
+        $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
 
         return $this->paginatedResponse($query->latest('id')->paginate($perPage), ExamResultResource::class, 'Examination results retrieved.');
     }
@@ -68,29 +68,12 @@ class ExamResultController extends Controller
 
     public function performance(Request $request): JsonResponse
     {
-        $query = ExamResult::query()
-            ->join('school_classes', 'school_classes.id', '=', 'exam_results.school_class_id')
-            ->join('subjects', 'subjects.id', '=', 'exam_results.subject_id');
+        $report = $this->examinationService->buildPerformanceReport($request->user(), [
+            'examination_id' => $request->query('examination_id'),
+            'class_id' => $request->query('class_id'),
+            'subject_id' => $request->query('subject_id'),
+        ]);
 
-        $scopedIds = $request->user()->scopedStudentIds();
-        if ($scopedIds !== null) {
-            $query->whereIn('exam_results.student_id', $scopedIds);
-        }
-
-        if ($examId = $request->query('examination_id')) {
-            $query->where('exam_results.examination_id', $examId);
-        }
-        if ($classId = $request->query('class_id')) {
-            $query->where('exam_results.school_class_id', $classId);
-        }
-
-        $bySubject = (clone $query)
-            ->selectRaw('subjects.id as subject_id, subjects.name as subject_name, school_classes.name as class_name, COUNT(*) as entries, ROUND(AVG(exam_results.percentage), 2) as average_percentage, MAX(exam_results.percentage) as highest_percentage, MIN(exam_results.percentage) as lowest_percentage')
-            ->groupBy('subjects.id', 'subjects.name', 'school_classes.name')
-            ->get();
-
-        return $this->successResponse([
-            'by_class_and_subject' => $bySubject,
-        ], 'Academic performance overview retrieved.');
+        return $this->successResponse($report, 'Academic performance overview retrieved.');
     }
 }
