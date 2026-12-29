@@ -76,7 +76,7 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user()->load(['roles.permissions']);
+        $user = $request->user()->load(['roles.permissions', 'staff', 'teacher', 'student']);
 
         return $this->successResponse(new UserResource($user), 'Profile retrieved.');
     }

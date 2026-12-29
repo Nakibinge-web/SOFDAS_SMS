@@ -247,6 +247,52 @@ class SchoolCatalogSeeder extends Seeder
                 'remark' => $band['remark'],
             ], $now);
         }
+
+        // Default Timetable School Days (Monday-Friday active, Saturday-Sunday inactive)
+        if (DB::getSchemaBuilder()->hasTable('timetable_days')) {
+            $defaultDays = [
+                ['day_of_week' => 1, 'name' => 'Monday', 'short_name' => 'Mon', 'is_active' => true, 'sort_order' => 1],
+                ['day_of_week' => 2, 'name' => 'Tuesday', 'short_name' => 'Tue', 'is_active' => true, 'sort_order' => 2],
+                ['day_of_week' => 3, 'name' => 'Wednesday', 'short_name' => 'Wed', 'is_active' => true, 'sort_order' => 3],
+                ['day_of_week' => 4, 'name' => 'Thursday', 'short_name' => 'Thu', 'is_active' => true, 'sort_order' => 4],
+                ['day_of_week' => 5, 'name' => 'Friday', 'short_name' => 'Fri', 'is_active' => true, 'sort_order' => 5],
+                ['day_of_week' => 6, 'name' => 'Saturday', 'short_name' => 'Sat', 'is_active' => false, 'sort_order' => 6],
+                ['day_of_week' => 7, 'name' => 'Sunday', 'short_name' => 'Sun', 'is_active' => false, 'sort_order' => 7],
+            ];
+
+            foreach ($defaultDays as $day) {
+                $exists = DB::table('timetable_days')->where('day_of_week', $day['day_of_week'])->exists();
+                if (! $exists) {
+                    DB::table('timetable_days')->insert(array_merge($day, [
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]));
+                }
+            }
+        }
+
+        // Default School Bell Schedule / Timetable Periods
+        if (DB::getSchemaBuilder()->hasTable('timetable_periods') && DB::table('timetable_periods')->count() === 0) {
+            $defaultPeriods = [
+                ['name' => 'Period 1', 'start_time' => '08:00:00', 'end_time' => '08:40:00', 'sort_order' => 1, 'is_break' => false],
+                ['name' => 'Period 2', 'start_time' => '08:40:00', 'end_time' => '09:20:00', 'sort_order' => 2, 'is_break' => false],
+                ['name' => 'Period 3', 'start_time' => '09:20:00', 'end_time' => '10:00:00', 'sort_order' => 3, 'is_break' => false],
+                ['name' => 'Morning Break', 'start_time' => '10:00:00', 'end_time' => '10:30:00', 'sort_order' => 4, 'is_break' => true],
+                ['name' => 'Period 4', 'start_time' => '10:30:00', 'end_time' => '11:10:00', 'sort_order' => 5, 'is_break' => false],
+                ['name' => 'Period 5', 'start_time' => '11:10:00', 'end_time' => '11:50:00', 'sort_order' => 6, 'is_break' => false],
+                ['name' => 'Period 6', 'start_time' => '11:50:00', 'end_time' => '12:30:00', 'sort_order' => 7, 'is_break' => false],
+                ['name' => 'Lunch Break', 'start_time' => '12:30:00', 'end_time' => '13:30:00', 'sort_order' => 8, 'is_break' => true],
+                ['name' => 'Period 7', 'start_time' => '13:30:00', 'end_time' => '14:10:00', 'sort_order' => 9, 'is_break' => false],
+                ['name' => 'Period 8', 'start_time' => '14:10:00', 'end_time' => '14:50:00', 'sort_order' => 10, 'is_break' => false],
+            ];
+
+            foreach ($defaultPeriods as $period) {
+                DB::table('timetable_periods')->insert(array_merge($period, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
     }
 
     /**

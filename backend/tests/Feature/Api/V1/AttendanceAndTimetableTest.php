@@ -5,13 +5,14 @@ namespace Tests\Feature\Api\V1;
 use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
-use App\Models\Staff;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\Teacher;
 use App\Models\TimetablePeriod;
 use App\Models\User;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SchoolCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,6 +24,7 @@ class AttendanceAndTimetableTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
+        $this->seed(SchoolCatalogSeeder::class);
         $this->seed(DemoDataSeeder::class);
     }
 
@@ -83,24 +85,24 @@ class AttendanceAndTimetableTest extends TestCase
         $admin = User::query()->where('email', 'admin@sms.local')->firstOrFail();
         $year = AcademicYear::current();
         $term = AcademicTerm::current();
-        $grade1 = SchoolClass::query()->where('code', 'G1')->firstOrFail();
-        $grade2 = SchoolClass::query()->where('code', 'G2')->firstOrFail();
+        $senior1 = SchoolClass::query()->where('code', 'S1')->firstOrFail();
+        $senior2 = SchoolClass::query()->where('code', 'S2')->firstOrFail();
         $math = Subject::query()->where('code', 'MTH101')->firstOrFail();
         $eng = Subject::query()->where('code', 'ENG101')->firstOrFail();
-        $teacher1 = Staff::query()->where('staff_number', 'STF-2026-0002')->firstOrFail();
-        $teacher2 = Staff::query()->where('staff_number', 'STF-2026-0003')->firstOrFail();
-        $p1 = TimetablePeriod::query()->where('name', 'Period 1')->firstOrFail();
+        $teacher1 = Teacher::query()->where('employee_number', 'TCH-2026-0001')->firstOrFail();
+        $teacher2 = Teacher::query()->where('employee_number', 'TCH-2026-0002')->firstOrFail();
+        $p6 = TimetablePeriod::query()->where('name', 'Period 6')->firstOrFail();
         $breakPeriod = TimetablePeriod::query()->where('is_break', true)->firstOrFail();
 
-        // Schedule valid entry on Wednesday (3), Period 1
+        // Schedule valid entry on Wednesday (3), Period 6
         $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/timetables', [
                 'academic_year_id' => $year->id,
                 'academic_term_id' => $term->id,
-                'school_class_id' => $grade2->id,
+                'school_class_id' => $senior2->id,
                 'subject_id' => $math->id,
                 'teacher_id' => $teacher1->id,
-                'period_id' => $p1->id,
+                'period_id' => $p6->id,
                 'day_of_week' => 3,
                 'room' => 'Room 202',
             ])
@@ -111,10 +113,10 @@ class AttendanceAndTimetableTest extends TestCase
             ->postJson('/api/v1/timetables', [
                 'academic_year_id' => $year->id,
                 'academic_term_id' => $term->id,
-                'school_class_id' => $grade1->id,
+                'school_class_id' => $senior1->id,
                 'subject_id' => $math->id,
                 'teacher_id' => $teacher1->id,
-                'period_id' => $p1->id,
+                'period_id' => $p6->id,
                 'day_of_week' => 3,
             ])
             ->assertStatus(422)
@@ -125,10 +127,10 @@ class AttendanceAndTimetableTest extends TestCase
             ->postJson('/api/v1/timetables', [
                 'academic_year_id' => $year->id,
                 'academic_term_id' => $term->id,
-                'school_class_id' => $grade2->id,
+                'school_class_id' => $senior2->id,
                 'subject_id' => $eng->id,
                 'teacher_id' => $teacher2->id,
-                'period_id' => $p1->id,
+                'period_id' => $p6->id,
                 'day_of_week' => 3,
             ])
             ->assertStatus(422)
@@ -139,7 +141,7 @@ class AttendanceAndTimetableTest extends TestCase
             ->postJson('/api/v1/timetables', [
                 'academic_year_id' => $year->id,
                 'academic_term_id' => $term->id,
-                'school_class_id' => $grade2->id,
+                'school_class_id' => $senior2->id,
                 'subject_id' => $eng->id,
                 'teacher_id' => $teacher2->id,
                 'period_id' => $breakPeriod->id,

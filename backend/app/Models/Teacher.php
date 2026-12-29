@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Teacher extends Model
@@ -57,6 +58,11 @@ class Teacher extends Model
         return $this->belongsToMany(Stream::class, 'teacher_stream')
             ->withPivot(['is_class_teacher', 'academic_year', 'assigned_at', 'status'])
             ->withTimestamps();
+    }
+
+    public function timetableEntries(): HasMany
+    {
+        return $this->hasMany(TimetableEntry::class, 'teacher_id');
     }
 
     public function getFullNameAttribute(): string

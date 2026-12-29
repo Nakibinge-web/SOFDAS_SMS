@@ -24,6 +24,7 @@ class UserResource extends JsonResource
             ])->values()->all(), fn () => $this->roleNames()),
             'permissions' => $this->permissionNames(),
             'staff_id' => $this->whenLoaded('staff', fn () => $this->staff?->id),
+            'teacher_id' => $this->whenLoaded('teacher', fn () => $this->teacher?->id),
             'student_id' => $this->whenLoaded('student', fn () => $this->student?->id),
             'created_at' => $this->created_at?->toISOString(),
         ];

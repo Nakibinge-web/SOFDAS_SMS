@@ -51,7 +51,7 @@ return new class extends Migration
             $table->decimal('discount', 12, 2)->default(0.00);
             $table->decimal('amount_paid', 12, 2)->default(0.00);
             $table->decimal('balance', 12, 2)->default(0.00);
-            $table->string('currency', 10)->default('USD');
+            $table->string('currency', 10)->default('UGX');
             $table->date('due_date')->nullable()->index();
             $table->date('last_payment_date')->nullable();
             $table->string('last_payment_method', 30)->nullable(); // cash, bank_transfer, mobile_money, cheque, card

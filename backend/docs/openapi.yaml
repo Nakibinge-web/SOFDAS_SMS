@@ -131,6 +131,17 @@ paths:
   /staff:
     get: { summary: List staff members }
     post: { summary: Register staff member with user account & roles }
+  /employees/summary:
+    get: { summary: Retrieve school-wide employee counts, full-time/part-time split, and payroll totals }
+  /employees:
+    get: { summary: List/filter/search school-wide employees (non-system-user HR directory) }
+    post: { summary: Register school employee with personal info, nullable TIN, type, salary, and full/part-time schedule }
+  /employees/{employee}:
+    get: { summary: View individual employee profile }
+    put: { summary: Update employee record }
+    delete: { summary: Remove employee record }
+  /employees/{employee}/toggle-status:
+    patch: { summary: Toggle employee active/inactive status }
   /teachers:
     get: { summary: List teachers with class/subject assignments }
   /teachers/{teacher}/assignments:
@@ -182,16 +193,33 @@ paths:
     get: { summary: Generate complete student report card with totals, average, grade, and rank }
   /results/performance:
     get: { summary: Performance analytics by class and subject }
+  /timetables/config:
+    get: { summary: Retrieve timetable configuration (school days, periods, current academic year & term) }
+  /timetables/days:
+    get: { summary: List school days and active status }
+    put: { summary: Configure active school days }
+  /timetables/days/{day}:
+    patch: { summary: Toggle or update a single school day }
   /timetables/periods:
-    get: { summary: List school periods }
-    post: { summary: Create school period }
+    get: { summary: List school bell schedule periods }
+    post: { summary: Create school period (prevents overlapping time ranges) }
+  /timetables/periods/{period}:
+    put: { summary: Update school period }
+    delete: { summary: Delete unused school period }
+  /timetables/check-conflicts:
+    post: { summary: Check for conflicting teacher, class/stream, inactive day, or break assignments }
+  /timetables/bulk:
+    post: { summary: Schedule multiple timetable slots transactionally with conflict validation }
   /timetables:
     get: { summary: List timetable entries (RBAC-scoped) }
     post: { summary: Schedule lesson (prevents teacher & class conflicts) }
+  /timetables/{timetable}:
+    put: { summary: Update scheduled lesson with conflict validation }
+    delete: { summary: Remove scheduled lesson }
   /timetables/class/{schoolClass}:
-    get: { summary: View timetable by class }
+    get: { summary: View timetable by class (optionally filtered by stream, academic year, term) }
   /timetables/teacher/{teacher}:
-    get: { summary: View timetable by teacher }
+    get: { summary: View timetable by teacher (optionally filtered by academic year, term) }
   /reports/dashboard:
     get: { summary: Role-specific dashboard metrics for authenticated user }
   /reports/attendance:

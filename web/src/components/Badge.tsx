@@ -34,6 +34,7 @@ export function statusTone(status: string): BadgeTone {
     case 'absent':
     case 'unpaid':
     case 'suspended':
+    case 'terminated':
     case 'rejected':
     case 'withdrawn':
     case 'f':
@@ -42,8 +43,10 @@ export function statusTone(status: string): BadgeTone {
     case 'scheduled':
     case 'completed':
     case 'teaching':
+    case 'full_time':
       return 'blue';
     case 'non_teaching':
+    case 'part_time':
       return 'indigo';
     default:
       return 'slate';

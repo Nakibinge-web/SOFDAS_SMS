@@ -35,7 +35,7 @@ class AuthService
 
         $token = $user->createToken($deviceName)->plainTextToken;
 
-        $user->load('roles.permissions');
+        $user->load(['roles.permissions', 'staff', 'teacher', 'student']);
 
         return [
             'user' => $user,

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AcademicYearController;
 use App\Http\Controllers\Api\V1\AdmissionController;
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\ExaminationController;
 use App\Http\Controllers\Api\V1\ExamResultController;
 use App\Http\Controllers\Api\V1\FeeController;
@@ -93,6 +94,17 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::put('/{staff}', [StaffController::class, 'update'])->middleware('permission:staff.update');
             Route::patch('/{staff}/toggle-status', [StaffController::class, 'toggleStatus'])->middleware('permission:staff.update');
             Route::delete('/{staff}', [StaffController::class, 'destroy'])->middleware('permission:staff.delete');
+        });
+
+        // Employees (School-wide HR Directory — not system users)
+        Route::prefix('employees')->group(function (): void {
+            Route::get('/summary', [EmployeeController::class, 'summary'])->middleware('permission:employees.view,staff.view');
+            Route::get('/', [EmployeeController::class, 'index'])->middleware('permission:employees.view,staff.view');
+            Route::post('/', [EmployeeController::class, 'store'])->middleware('permission:employees.create,staff.create');
+            Route::get('/{employee}', [EmployeeController::class, 'show'])->middleware('permission:employees.view,staff.view');
+            Route::put('/{employee}', [EmployeeController::class, 'update'])->middleware('permission:employees.update,staff.update');
+            Route::patch('/{employee}/toggle-status', [EmployeeController::class, 'toggleStatus'])->middleware('permission:employees.update,staff.update');
+            Route::delete('/{employee}', [EmployeeController::class, 'destroy'])->middleware('permission:employees.delete,staff.delete');
         });
 
         // Teachers & Assignments
@@ -228,15 +240,22 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
 
         // Timetables
         Route::prefix('timetables')->group(function (): void {
-            Route::get('/periods', [TimetableController::class, 'periods'])->middleware('permission:timetables.view');
-            Route::post('/periods', [TimetableController::class, 'storePeriod'])->middleware('permission:timetables.manage');
-            Route::delete('/periods/{period}', [TimetableController::class, 'deletePeriod'])->middleware('permission:timetables.manage');
-            Route::get('/class/{schoolClass}', [TimetableController::class, 'byClass'])->middleware('permission:timetables.view');
-            Route::get('/teacher/{teacher}', [TimetableController::class, 'byTeacher'])->middleware('permission:timetables.view');
-            Route::get('/', [TimetableController::class, 'index'])->middleware('permission:timetables.view');
-            Route::post('/', [TimetableController::class, 'store'])->middleware('permission:timetables.manage');
-            Route::put('/{timetable}', [TimetableController::class, 'update'])->middleware('permission:timetables.manage');
-            Route::delete('/{timetable}', [TimetableController::class, 'destroy'])->middleware('permission:timetables.manage');
+            Route::get('/config', [TimetableController::class, 'config'])->middleware('permission:timetables.view,academic.view');
+            Route::get('/days', [TimetableController::class, 'days'])->middleware('permission:timetables.view,academic.view');
+            Route::put('/days', [TimetableController::class, 'syncDays'])->middleware('permission:timetables.manage,academic.manage');
+            Route::patch('/days/{day}', [TimetableController::class, 'updateDay'])->middleware('permission:timetables.manage,academic.manage');
+            Route::get('/periods', [TimetableController::class, 'periods'])->middleware('permission:timetables.view,academic.view');
+            Route::post('/periods', [TimetableController::class, 'storePeriod'])->middleware('permission:timetables.manage,academic.manage');
+            Route::put('/periods/{period}', [TimetableController::class, 'updatePeriod'])->middleware('permission:timetables.manage,academic.manage');
+            Route::delete('/periods/{period}', [TimetableController::class, 'deletePeriod'])->middleware('permission:timetables.manage,academic.manage');
+            Route::post('/check-conflicts', [TimetableController::class, 'checkConflicts'])->middleware('permission:timetables.manage,academic.manage,timetables.view');
+            Route::post('/bulk', [TimetableController::class, 'bulkStore'])->middleware('permission:timetables.manage,academic.manage');
+            Route::get('/class/{schoolClass}', [TimetableController::class, 'byClass'])->middleware('permission:timetables.view,academic.view');
+            Route::get('/teacher/{teacher}', [TimetableController::class, 'byTeacher'])->middleware('permission:timetables.view,academic.view');
+            Route::get('/', [TimetableController::class, 'index'])->middleware('permission:timetables.view,academic.view');
+            Route::post('/', [TimetableController::class, 'store'])->middleware('permission:timetables.manage,academic.manage');
+            Route::put('/{timetable}', [TimetableController::class, 'update'])->middleware('permission:timetables.manage,academic.manage');
+            Route::delete('/{timetable}', [TimetableController::class, 'destroy'])->middleware('permission:timetables.manage,academic.manage');
         });
 
         // Reports & Dashboards

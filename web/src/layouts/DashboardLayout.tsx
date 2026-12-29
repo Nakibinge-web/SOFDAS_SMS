@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
+  BadgeCheck,
   BookOpen,
   Briefcase,
+  CalendarClock,
   CalendarRange,
   ClipboardCheck,
   FileSpreadsheet,
@@ -34,12 +36,14 @@ const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/students': 'Students',
   '/staff': 'Staff & Teachers',
+  '/employees': 'Employees Directory',
   '/attendance': 'Attendance',
   '/subjects': 'Subjects',
   '/classes': 'Classes',
   '/academic-years': 'Academic Years & Structure',
   '/examinations': 'Examinations & Results',
   '/grading': 'Grading System',
+  '/timetables': 'Timetable Management',
   '/admissions': 'Admissions',
   '/profile': 'Profile Settings',
 };
@@ -106,6 +110,13 @@ export function DashboardLayout() {
       section: 'academics',
     },
     {
+      to: '/employees',
+      label: 'Employees',
+      icon: <BadgeCheck className="h-[18px] w-[18px]" />,
+      permissions: ['employees.view', 'staff.view'],
+      section: 'academics',
+    },
+    {
       to: '/attendance',
       label: 'Attendance',
       icon: <ClipboardCheck className="h-[18px] w-[18px]" />,
@@ -145,6 +156,13 @@ export function DashboardLayout() {
       label: 'Grading System',
       icon: <Award className="h-[18px] w-[18px]" />,
       permissions: ['grading.view', 'academic.view', 'classes.view'],
+      section: 'academics',
+    },
+    {
+      to: '/timetables',
+      label: 'Timetables',
+      icon: <CalendarClock className="h-[18px] w-[18px]" />,
+      permissions: ['timetables.view', 'academic.view'],
       section: 'academics',
     },
     {

@@ -6,6 +6,9 @@ import type {
   Admission,
   ApiResponse,
   AttendanceRecord,
+  ClassTimetableResponse,
+  Employee,
+  EmployeeSummary,
   Examination,
   ExamResult,
   GradingScale,
@@ -18,6 +21,12 @@ import type {
   StudentAcademicHistoryResponse,
   Subject,
   Teacher,
+  TeacherTimetableResponse,
+  TimetableConfigResponse,
+  TimetableConflictCheckResponse,
+  TimetableDay,
+  TimetableEntry,
+  TimetablePeriod,
   User,
 } from '../types';
 
@@ -98,6 +107,28 @@ export const staffApi = {
     apiClient.post<ApiResponse<Teacher>>(`/teachers/${teacherId}/subjects`, payload),
   removeSubject: (teacherId: number, subjectId: number) =>
     apiClient.delete<ApiResponse<null>>(`/teachers/${teacherId}/subjects/${subjectId}`),
+};
+
+export const employeesApi = {
+  list: (params?: {
+    search?: string;
+    employee_type?: string;
+    employment_type?: 'full_time' | 'part_time' | '';
+    department?: string;
+    status?: string;
+    has_tin?: boolean | string;
+    page?: number;
+    per_page?: number;
+  }) => apiClient.get<ApiResponse<Employee[]>>('/employees', { params }),
+  summary: () => apiClient.get<ApiResponse<EmployeeSummary>>('/employees/summary'),
+  get: (id: number) => apiClient.get<ApiResponse<Employee>>(`/employees/${id}`),
+  create: (payload: Record<string, any>) => apiClient.post<ApiResponse<Employee>>('/employees', payload),
+  update: (id: number, payload: Record<string, any>) =>
+    apiClient.put<ApiResponse<Employee>>(`/employees/${id}`, payload),
+  toggleStatus: (id: number) =>
+    apiClient.patch<ApiResponse<Employee>>(`/employees/${id}/toggle-status`),
+  remove: (id: number, hard = false) =>
+    apiClient.delete<ApiResponse<null>>(`/employees/${id}`, { params: { hard } }),
 };
 
 export const classesApi = {
@@ -291,6 +322,98 @@ export const resultsApi = {
     class_id?: number | string;
     subject_id?: number | string;
   }) => apiClient.get<ApiResponse<PerformanceReport>>('/results/performance', { params }),
+};
+
+export const timetablesApi = {
+  config: () => apiClient.get<ApiResponse<TimetableConfigResponse>>('/timetables/config'),
+  days: (params?: { active_only?: boolean }) =>
+    apiClient.get<ApiResponse<TimetableDay[]>>('/timetables/days', { params }),
+  syncDays: (days: Array<{ day_of_week: number; is_active: boolean; name?: string; short_name?: string; sort_order?: number }>) =>
+    apiClient.put<ApiResponse<TimetableDay[]>>('/timetables/days', { days }),
+  updateDay: (id: number, payload: { is_active?: boolean; name?: string; short_name?: string; sort_order?: number }) =>
+    apiClient.patch<ApiResponse<TimetableDay>>(`/timetables/days/${id}`, payload),
+  periods: () => apiClient.get<ApiResponse<TimetablePeriod[]>>('/timetables/periods'),
+  createPeriod: (payload: {
+    name: string;
+    start_time: string;
+    end_time: string;
+    sort_order?: number;
+    is_break?: boolean;
+  }) => apiClient.post<ApiResponse<TimetablePeriod>>('/timetables/periods', payload),
+  updatePeriod: (
+    id: number,
+    payload: {
+      name?: string;
+      start_time?: string;
+      end_time?: string;
+      sort_order?: number;
+      is_break?: boolean;
+    }
+  ) => apiClient.put<ApiResponse<TimetablePeriod>>(`/timetables/periods/${id}`, payload),
+  deletePeriod: (id: number) => apiClient.delete<ApiResponse<null>>(`/timetables/periods/${id}`),
+  list: (params?: {
+    academic_year_id?: number | string;
+    academic_term_id?: number | string;
+    class_id?: number | string;
+    stream_id?: number | string;
+    teacher_id?: number | string;
+    subject_id?: number | string;
+    day_of_week?: number | string;
+  }) => apiClient.get<ApiResponse<TimetableEntry[]>>('/timetables', { params }),
+  byClass: (
+    classId: number,
+    params?: {
+      stream_id?: number | string;
+      academic_year_id?: number | string;
+      academic_term_id?: number | string;
+    }
+  ) => apiClient.get<ApiResponse<ClassTimetableResponse>>(`/timetables/class/${classId}`, { params }),
+  byTeacher: (
+    teacherId: number,
+    params?: {
+      academic_year_id?: number | string;
+      academic_term_id?: number | string;
+    }
+  ) => apiClient.get<ApiResponse<TeacherTimetableResponse>>(`/timetables/teacher/${teacherId}`, { params }),
+  checkConflicts: (payload: {
+    academic_year_id: number;
+    academic_term_id?: number | null;
+    school_class_id: number;
+    stream_id?: number | null;
+    teacher_id: number;
+    period_id: number;
+    day_of_week: number;
+    ignore_entry_id?: number | null;
+  }) => apiClient.post<ApiResponse<TimetableConflictCheckResponse>>('/timetables/check-conflicts', payload),
+  create: (payload: {
+    academic_year_id: number;
+    academic_term_id?: number | null;
+    school_class_id: number;
+    stream_id?: number | null;
+    subject_id: number;
+    teacher_id: number;
+    period_id: number;
+    day_of_week: number;
+    room?: string | null;
+    notes?: string | null;
+  }) => apiClient.post<ApiResponse<TimetableEntry>>('/timetables', payload),
+  bulkCreate: (payload: {
+    academic_year_id: number;
+    academic_term_id?: number | null;
+    school_class_id: number;
+    stream_id?: number | null;
+    entries: Array<{
+      subject_id: number;
+      teacher_id: number;
+      period_id: number;
+      day_of_week: number;
+      room?: string | null;
+      notes?: string | null;
+    }>;
+  }) => apiClient.post<ApiResponse<TimetableEntry[]>>('/timetables/bulk', payload),
+  update: (id: number, payload: Record<string, any>) =>
+    apiClient.put<ApiResponse<TimetableEntry>>(`/timetables/${id}`, payload),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/timetables/${id}`),
 };
 
 export const usersApi = {

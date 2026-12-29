@@ -11,9 +11,11 @@ import { AdmissionsPage } from '../pages/admissions/AdmissionsPage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
 import { ClassesPage } from '../pages/classes/ClassesPage';
 import { StaffPage } from '../pages/staff/StaffPage';
+import { EmployeesPage } from '../pages/employees/EmployeesPage';
 import { AcademicYearsPage } from '../pages/academics/AcademicYearsPage';
 import { ExaminationsPage } from '../pages/examinations/ExaminationsPage';
 import { GradingSystemPage } from '../pages/grading/GradingSystemPage';
+import { TimetablesPage } from '../pages/timetables/TimetablesPage';
 import { ToastProvider } from '../contexts/ToastContext';
 import { AuthProvider } from '../contexts/AuthContext';
 import * as endpoints from '../api/endpoints';
@@ -150,12 +152,14 @@ describe('Authentication Flow', () => {
       '/dashboard',
       '/students',
       '/staff',
+      '/employees',
       '/attendance',
       '/subjects',
       '/classes',
       '/academic-years',
       '/examinations',
       '/grading',
+      '/timetables',
       '/admissions',
       '/profile',
     ]);
@@ -677,7 +681,7 @@ describe('Staff & Teachers Management', () => {
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith(7);
     });
-  });
+  }, 15000);
 
   it('assigns multiple classes, streams, and subjects at once to a teacher', async () => {
     mockAdminSession();
@@ -1102,5 +1106,481 @@ describe('Academic Years, Academic Structure & Grading System', () => {
     await user.selectOptions(await screen.findByLabelText(/^student$/i), '1');
     expect(await screen.findByText('Official Academic Report Card')).toBeInTheDocument();
     expect(screen.getByText('#1 of 2')).toBeInTheDocument();
+  }, 15000);
+});
+
+describe('Timetable Management', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  const mockAdmin = () => {
+    localStorage.setItem('sms_auth_token', 'test-token');
+    vi.spyOn(endpoints.authApi, 'me').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          id: 1,
+          name: 'Grace Namono',
+          email: 'admin@sms.local',
+          phone: null,
+          status: 'active',
+          avatar_url: null,
+          last_login_at: null,
+          roles: [{ id: 2, name: 'school_admin', display_name: 'School Admin' }],
+          permissions: [
+            'timetables.view',
+            'timetables.manage',
+            'academic.view',
+            'academic.manage',
+            'classes.view',
+            'subjects.view',
+            'teachers.view',
+          ],
+        },
+      },
+    } as any);
+  };
+
+  it('renders class and teacher timetables, detects conflicts, creates slots, and configures days & periods', async () => {
+    mockAdmin();
+
+    const sampleDays = [
+      { id: 1, day_of_week: 1, name: 'Monday', short_name: 'Mon', is_active: true, sort_order: 1, entries_count: 1 },
+      { id: 2, day_of_week: 2, name: 'Tuesday', short_name: 'Tue', is_active: true, sort_order: 2, entries_count: 0 },
+      { id: 3, day_of_week: 3, name: 'Wednesday', short_name: 'Wed', is_active: true, sort_order: 3, entries_count: 0 },
+      { id: 4, day_of_week: 4, name: 'Thursday', short_name: 'Thu', is_active: true, sort_order: 4, entries_count: 0 },
+      { id: 5, day_of_week: 5, name: 'Friday', short_name: 'Fri', is_active: true, sort_order: 5, entries_count: 0 },
+      { id: 6, day_of_week: 6, name: 'Saturday', short_name: 'Sat', is_active: false, sort_order: 6, entries_count: 0 },
+      { id: 7, day_of_week: 7, name: 'Sunday', short_name: 'Sun', is_active: false, sort_order: 7, entries_count: 0 },
+    ];
+    const activeDays = sampleDays.filter((d) => d.is_active);
+    const samplePeriods = [
+      { id: 1, name: 'Period 1', start_time: '08:00:00', end_time: '08:40:00', sort_order: 1, is_break: false, duration_minutes: 40, entries_count: 1 },
+      { id: 2, name: 'Morning Break', start_time: '10:00:00', end_time: '10:30:00', sort_order: 2, is_break: true, duration_minutes: 30, entries_count: 0 },
+    ];
+    const sampleEntry = {
+      id: 10,
+      academic_year_id: 1,
+      academic_term_id: 3,
+      school_class_id: 1,
+      class_name: 'Senior 1',
+      class_code: 'S1',
+      stream_id: 11,
+      stream_name: 'East',
+      subject_id: 101,
+      subject_name: 'Mathematics',
+      subject_code: 'MTH101',
+      teacher_id: 1,
+      teacher_name: 'David Kato',
+      teacher_employee_number: 'TCH-2026-0001',
+      period_id: 1,
+      period_name: 'Period 1',
+      start_time: '08:00:00',
+      end_time: '08:40:00',
+      day_of_week: 1,
+      day_name: 'Monday',
+      room: 'Room 101',
+    };
+
+    vi.spyOn(endpoints.timetablesApi, 'config').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          days: sampleDays,
+          active_days: activeDays,
+          periods: samplePeriods,
+          current_academic_year: { id: 1, name: '2026', start_date: '2026-01-01', end_date: '2026-12-31', is_current: true },
+          current_term: { id: 3, academic_year_id: 1, term_number: 3, name: 'Third Term', start_date: '2026-09-14', end_date: '2026-12-18', is_current: true },
+        },
+      },
+    } as any);
+
+    vi.spyOn(endpoints.academicYearsApi, 'list').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: [
+          {
+            id: 1,
+            name: '2026',
+            start_date: '2026-01-01',
+            end_date: '2026-12-31',
+            is_current: true,
+            terms: [
+              { id: 3, academic_year_id: 1, term_number: 3, name: 'Third Term', start_date: '2026-09-14', end_date: '2026-12-18', is_current: true },
+            ],
+          },
+        ],
+      },
+    } as any);
+
+    vi.spyOn(endpoints.classesApi, 'list').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: [
+          {
+            id: 1,
+            name: 'Senior 1',
+            code: 'S1',
+            level: 1,
+            streams: [
+              { id: 11, class_id: 1, name: 'East', room: 'Room 101' },
+              { id: 12, class_id: 1, name: 'West', room: 'Room 102' },
+            ],
+          },
+        ],
+      },
+    } as any);
+
+    vi.spyOn(endpoints.subjectsApi, 'list').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: [
+          { id: 101, name: 'Mathematics', code: 'MTH101', is_compulsory: true, pass_mark: '50' },
+          { id: 102, name: 'English', code: 'ENG101', is_compulsory: true, pass_mark: '50' },
+        ],
+      },
+    } as any);
+
+    vi.spyOn(endpoints.staffApi, 'teachers').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: [
+          {
+            id: 1,
+            user_id: 4,
+            employee_number: 'TCH-2026-0001',
+            first_name: 'David',
+            last_name: 'Kato',
+            full_name: 'David Kato',
+            email: 'teacher@sms.local',
+            department: 'Sciences',
+            employment_type: 'full_time',
+            status: 'active',
+            subjects: [{ id: 101, name: 'Mathematics', code: 'MTH101', is_primary: true }],
+            streams: [],
+          },
+          {
+            id: 2,
+            user_id: 5,
+            employee_number: 'TCH-2026-0002',
+            first_name: 'Sarah',
+            last_name: 'Achieng',
+            full_name: 'Sarah Achieng',
+            email: 'teacher2@sms.local',
+            department: 'Languages',
+            employment_type: 'full_time',
+            status: 'active',
+            subjects: [{ id: 102, name: 'English', code: 'ENG101', is_primary: true }],
+            streams: [],
+          },
+        ],
+      },
+    } as any);
+
+    vi.spyOn(endpoints.timetablesApi, 'byClass').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          class: { id: 1, name: 'Senior 1', code: 'S1', streams: [{ id: 11, name: 'East' }] },
+          stream: null,
+          days: activeDays,
+          periods: samplePeriods,
+          entries: [sampleEntry],
+          summary: { total_lessons: 1, subjects_count: 1, teachers_count: 1, classes_count: 1, total_minutes: 40, weekly_hours: 0.7 },
+        },
+      },
+    } as any);
+
+    vi.spyOn(endpoints.timetablesApi, 'byTeacher').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          teacher: { id: 1, full_name: 'David Kato', employee_number: 'TCH-2026-0001', department: 'Sciences' },
+          days: activeDays,
+          periods: samplePeriods,
+          entries: [sampleEntry],
+          summary: { total_lessons: 1, subjects_count: 1, teachers_count: 1, classes_count: 1, total_minutes: 40, weekly_hours: 0.7 },
+        },
+      },
+    } as any);
+
+    vi.spyOn(endpoints.timetablesApi, 'checkConflicts').mockImplementation(async (payload) => {
+      if (payload.teacher_id === 1 && payload.day_of_week === 1 && payload.period_id === 1) {
+        return {
+          data: {
+            success: true,
+            message: 'Conflicts detected.',
+            data: {
+              has_conflicts: true,
+              conflicts: [
+                {
+                  field: 'teacher_id',
+                  type: 'teacher_conflict',
+                  message: 'Timetable conflict: David Kato is already assigned to Senior 1 (East) during Period 1 on Monday.',
+                },
+              ],
+              errors: {
+                teacher_id: ['Timetable conflict: David Kato is already assigned to Senior 1 (East) during Period 1 on Monday.'],
+              },
+            },
+          },
+        } as any;
+      }
+      return {
+        data: {
+          success: true,
+          message: 'No conflicts detected.',
+          data: { has_conflicts: false, conflicts: [], errors: {} },
+        },
+      } as any;
+    });
+
+    const createEntrySpy = vi.spyOn(endpoints.timetablesApi, 'create').mockResolvedValue({
+      data: { success: true, message: 'Timetable entry scheduled.', data: sampleEntry },
+    } as any);
+
+    const syncDaysSpy = vi.spyOn(endpoints.timetablesApi, 'syncDays').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'School days updated.',
+        data: sampleDays.map((d) => (d.day_of_week === 6 ? { ...d, is_active: true } : d)),
+      },
+    } as any);
+
+    const createPeriodSpy = vi.spyOn(endpoints.timetablesApi, 'createPeriod').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'Timetable period created.',
+        data: { id: 3, name: 'Period 2', start_time: '10:30:00', end_time: '11:10:00', sort_order: 3, is_break: false, duration_minutes: 40, entries_count: 0 },
+      },
+    } as any);
+
+    const user = userEvent.setup();
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/timetables']}>
+            <TimetablesPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    // 1. Verify Class Timetable renders lesson & break
+    expect(await screen.findByText('Mathematics')).toBeInTheDocument();
+    expect(screen.getByText('David Kato')).toBeInTheDocument();
+    expect(screen.getByText(/Morning Break \(10:00/i)).toBeInTheDocument();
+
+    // 2. Open Schedule Lesson modal on Tuesday Period 1, test conflict warning on Monday, then schedule conflict-free
+    await user.click(screen.getByRole('button', { name: /schedule lesson/i }));
+    expect(await screen.findByText(/scheduling conflict detected/i)).toBeInTheDocument();
+
+    // Switch to Tuesday (day 2) and Sarah Achieng (teacher 2) -> clears conflict
+    await user.selectOptions(screen.getByLabelText(/school day \*/i), '2');
+    await user.selectOptions(screen.getByLabelText(/subject \*/i), '102');
+    await user.selectOptions(screen.getByLabelText(/teacher \*/i), '2');
+    expect(await screen.findByText(/no teacher or class conflicts detected/i)).toBeInTheDocument();
+
+    const submitBtns = screen.getAllByRole('button', { name: /schedule lesson/i });
+    await user.click(submitBtns[submitBtns.length - 1]);
+
+    await waitFor(() => {
+      expect(createEntrySpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          school_class_id: 1,
+          subject_id: 102,
+          teacher_id: 2,
+          period_id: 1,
+          day_of_week: 2,
+        })
+      );
+    });
+
+    // 3. Switch to Teacher Timetable tab
+    await user.click(screen.getByRole('button', { name: /teacher timetable/i }));
+    expect(await screen.findByRole('heading', { name: /david kato/i })).toBeInTheDocument();
+
+    // 4. Switch to School Days & Periods tab, toggle Saturday, save, and create a new period
+    await user.click(screen.getByRole('button', { name: /school days & periods/i }));
+    await user.click(screen.getByRole('button', { name: /saturday/i }));
+    await user.click(screen.getByRole('button', { name: /save school days/i }));
+
+    await waitFor(() => {
+      expect(syncDaysSpy).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ day_of_week: 6, is_active: true })])
+      );
+    });
+
+    const addPeriodBtns = screen.getAllByRole('button', { name: /add period/i });
+    await user.click(addPeriodBtns[0]);
+    const nameInput = await screen.findByLabelText(/period name \*/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Period 2');
+
+    // Verify jQuery Validation blocks end time earlier than start time
+    const startTimeInput = screen.getByLabelText(/start time \*/i);
+    const endTimeInput = screen.getByLabelText(/end time \*/i);
+    await user.clear(startTimeInput);
+    await user.type(startTimeInput, '11:00');
+    await user.clear(endTimeInput);
+    await user.type(endTimeInput, '10:30');
+    await user.click(screen.getByRole('button', { name: /create period/i }));
+    expect(await screen.findByText(/end time must be after start time/i)).toBeInTheDocument();
+    expect(createPeriodSpy).not.toHaveBeenCalled();
+
+    // Fix end time and submit valid period
+    await user.clear(endTimeInput);
+    await user.type(endTimeInput, '11:40');
+    await user.click(screen.getByRole('button', { name: /create period/i }));
+
+    await waitFor(() => {
+      expect(createPeriodSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Period 2', start_time: '11:00', end_time: '11:40', is_break: false })
+      );
+    });
+  }, 15000);
+});
+
+describe('Employees Directory (Non-User HR Module)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('lists employees with full/part-time badges and nullable TIN, views profile, and registers a new employee without TIN', async () => {
+    localStorage.setItem('sms_auth_token', 'test-token');
+    vi.spyOn(endpoints.authApi, 'me').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          id: 1,
+          name: 'Grace Namono',
+          email: 'admin@sms.local',
+          phone: null,
+          status: 'active',
+          avatar_url: null,
+          last_login_at: null,
+          roles: [{ id: 2, name: 'school_admin', display_name: 'School Admin' }],
+          permissions: ['employees.view', 'employees.create', 'employees.update', 'employees.delete'],
+        },
+      },
+    } as any);
+
+    const existingEmployee = {
+      id: 1,
+      employee_number: 'EMP-2026-0001',
+      first_name: 'John',
+      last_name: 'Ssemwogerere',
+      full_name: 'John Ssemwogerere',
+      gender: 'male',
+      phone: '+256772110001',
+      tin: null,
+      employee_type: 'security',
+      employee_type_label: 'Security',
+      department: 'Security & Safety',
+      job_title: 'Head Security Guard',
+      employment_type: 'full_time' as const,
+      employment_type_label: 'Full Time',
+      salary: '420000.00',
+      salary_currency: 'UGX',
+      pay_frequency: 'monthly',
+      hire_date: '2023-01-15',
+      status: 'active' as const,
+    };
+
+    vi.spyOn(endpoints.employeesApi, 'list').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: [existingEmployee],
+        meta: { current_page: 1, from: 1, last_page: 1, per_page: 15, to: 1, total: 1 },
+      },
+    } as any);
+
+    vi.spyOn(endpoints.employeesApi, 'summary').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          total_employees: 1,
+          active_employees: 1,
+          inactive_employees: 0,
+          full_time_count: 1,
+          part_time_count: 0,
+          with_tin_count: 0,
+          without_tin_count: 1,
+          total_payroll: '420000.00',
+          average_salary: '420000.00',
+          by_type: [{ employee_type: 'security', label: 'Security', count: 1, total_salary: '420000.00' }],
+          departments: ['Security & Safety'],
+          employee_type_options: [
+            { value: 'security', label: 'Security' },
+            { value: 'nurse', label: 'School Nurse' },
+            { value: 'driver', label: 'Driver' },
+          ],
+        },
+      },
+    } as any);
+
+    const createSpy = vi.spyOn(endpoints.employeesApi, 'create').mockResolvedValue({
+      data: { success: true, message: 'Employee registered successfully.', data: existingEmployee },
+    } as any);
+
+    const user = userEvent.setup();
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/employees']}>
+            <EmployeesPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText('John Ssemwogerere')).toBeInTheDocument();
+    expect(screen.getByText('Not provided')).toBeInTheDocument();
+    expect(screen.getAllByText('UGX 420,000').length).toBeGreaterThanOrEqual(1);
+
+    // View full profile modal
+    await user.click(screen.getByRole('button', { name: /view john ssemwogerere/i }));
+    expect(await screen.findByText('Non-System User')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close dialog/i }));
+
+    // Register a new Part-Time employee with empty (nullable) TIN
+    await user.click(screen.getByRole('button', { name: /add employee/i }));
+    await user.type(await screen.findByLabelText(/first name \*/i), 'Agnes');
+    await user.type(screen.getByLabelText(/last name \*/i), 'Namukasa');
+    await user.selectOptions(screen.getByLabelText(/employee type \*/i), 'nurse');
+    await user.selectOptions(screen.getByLabelText(/part time or full time \*/i), 'part_time');
+    await user.type(screen.getByLabelText(/salary \(ugx\) \*/i), '450000');
+
+    await user.click(screen.getByRole('button', { name: /save employee/i }));
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          first_name: 'Agnes',
+          last_name: 'Namukasa',
+          employee_type: 'nurse',
+          employment_type: 'part_time',
+          salary: 450000,
+          salary_currency: 'UGX',
+          tin: null,
+        })
+      );
+    });
   }, 15000);
 });

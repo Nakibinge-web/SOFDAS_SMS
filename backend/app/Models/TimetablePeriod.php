@@ -18,6 +18,7 @@ class TimetablePeriod extends Model
     protected function casts(): array
     {
         return [
+            'sort_order' => 'integer',
             'is_break' => 'boolean',
         ];
     }
@@ -25,5 +26,17 @@ class TimetablePeriod extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(TimetableEntry::class, 'period_id');
+    }
+
+    public function durationMinutes(): int
+    {
+        $start = strtotime((string) $this->start_time);
+        $end = strtotime((string) $this->end_time);
+
+        if ($start === false || $end === false || $end <= $start) {
+            return 0;
+        }
+
+        return (int) round(($end - $start) / 60);
     }
 }

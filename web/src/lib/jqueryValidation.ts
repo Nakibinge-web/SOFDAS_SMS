@@ -143,6 +143,32 @@ export function ensureJqueryValidation(): typeof $ {
     'End date must be on or after the start date.',
   );
 
+  // Validate that a time input (HH:MM) is strictly after another time input
+  $.validator.addMethod(
+    'timeAfter',
+    function (value: string, element: HTMLElement, targetSelector: string) {
+      if (this.optional(element) || !targetSelector) {
+        return true;
+      }
+      const startVal = String($(targetSelector).val() ?? '').trim();
+      if (!startVal) {
+        return true;
+      }
+      const toMinutes = (t: string): number => {
+        const parts = t.split(':').map((p) => Number(p));
+        if (parts.length < 2 || parts.some((n) => Number.isNaN(n))) return Number.NaN;
+        return parts[0] * 60 + parts[1];
+      };
+      const startMins = toMinutes(startVal);
+      const endMins = toMinutes(value.trim());
+      if (Number.isNaN(startMins) || Number.isNaN(endMins)) {
+        return true;
+      }
+      return endMins > startMins;
+    },
+    'End time must be after the start time.',
+  );
+
   return $;
 }
 

@@ -1,12 +1,14 @@
-export function formatCurrency(amount: string | number | null | undefined, currency = 'USD'): string {
+export function formatCurrency(amount: string | number | null | undefined, currency = 'UGX'): string {
+  const code = (currency || 'UGX').toUpperCase();
   const num = Number(amount ?? 0);
-  if (Number.isNaN(num)) return `$0.00`;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
+  if (Number.isNaN(num)) return `${code} 0`;
+  const isUgx = code === 'UGX';
+  const hasFraction = !Number.isInteger(num);
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: isUgx ? (hasFraction ? 2 : 0) : 2,
     maximumFractionDigits: 2,
   }).format(num);
+  return `${code} ${formatted}`;
 }
 
 export function formatDate(value?: string | null): string {

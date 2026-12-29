@@ -123,7 +123,7 @@ class DemoDataSeeder extends Seeder
             'qualification' => 'M.Ed Leadership',
             'employment_type' => 'full_time',
             'hire_date' => '2022-01-10',
-            'salary' => '2500.00',
+            'salary' => '2500000.00',
             'status' => 'active',
         ], $now);
 
@@ -141,7 +141,7 @@ class DemoDataSeeder extends Seeder
             'qualification' => 'CPA / B.Com',
             'employment_type' => 'full_time',
             'hire_date' => '2023-06-01',
-            'salary' => '1600.00',
+            'salary' => '1600000.00',
             'status' => 'active',
         ], $now);
 
@@ -159,7 +159,7 @@ class DemoDataSeeder extends Seeder
             'qualification' => 'B.Sc Education',
             'employment_type' => 'full_time',
             'hire_date' => '2023-02-01',
-            'salary' => '1400.00',
+            'salary' => '1400000.00',
             'status' => 'active',
         ], $now);
 
@@ -177,7 +177,7 @@ class DemoDataSeeder extends Seeder
             'qualification' => 'B.A Education',
             'employment_type' => 'full_time',
             'hire_date' => '2024-01-15',
-            'salary' => '1350.00',
+            'salary' => '1350000.00',
             'status' => 'active',
         ], $now);
 
@@ -196,7 +196,7 @@ class DemoDataSeeder extends Seeder
             'qualification' => 'B.Sc Education',
             'employment_type' => 'full_time',
             'hire_date' => '2023-02-01',
-            'salary' => '1400.00',
+            'salary' => '1400000.00',
             'status' => 'active',
         ], $now);
 
@@ -214,7 +214,7 @@ class DemoDataSeeder extends Seeder
             'qualification' => 'B.A Education',
             'employment_type' => 'full_time',
             'hire_date' => '2024-01-15',
-            'salary' => '1350.00',
+            'salary' => '1350000.00',
             'status' => 'active',
         ], $now);
 
@@ -438,11 +438,11 @@ class DemoDataSeeder extends Seeder
             'academic_year' => '2026',
             'term' => 'Term 3',
             'description' => 'Senior 1 Term 3 Tuition & Lab Fees',
-            'total_amount' => '450.00',
+            'total_amount' => '850000.00',
             'discount' => '0.00',
-            'amount_paid' => '300.00',
-            'balance' => '150.00',
-            'currency' => 'USD',
+            'amount_paid' => '550000.00',
+            'balance' => '300000.00',
+            'currency' => 'UGX',
             'due_date' => '2026-10-15',
             'last_payment_date' => '2026-09-20',
             'last_payment_method' => 'bank_transfer',
@@ -457,11 +457,11 @@ class DemoDataSeeder extends Seeder
             'academic_year' => '2026',
             'term' => 'Term 3',
             'description' => 'Senior 3 Term 3 Tuition & Lab Fees',
-            'total_amount' => '650.00',
-            'discount' => '50.00',
-            'amount_paid' => '600.00',
+            'total_amount' => '1200000.00',
+            'discount' => '100000.00',
+            'amount_paid' => '1100000.00',
             'balance' => '0.00',
-            'currency' => 'USD',
+            'currency' => 'UGX',
             'due_date' => '2026-10-15',
             'last_payment_date' => '2026-09-18',
             'last_payment_method' => 'mobile_money',
@@ -476,11 +476,11 @@ class DemoDataSeeder extends Seeder
             'academic_year' => '2026',
             'term' => 'Term 3',
             'description' => 'Senior 1 Term 3 Tuition & Lab Fees',
-            'total_amount' => '450.00',
+            'total_amount' => '850000.00',
             'discount' => '0.00',
             'amount_paid' => '0.00',
-            'balance' => '450.00',
-            'currency' => 'USD',
+            'balance' => '850000.00',
+            'currency' => 'UGX',
             'due_date' => '2026-10-15',
             'last_payment_date' => null,
             'last_payment_method' => null,
@@ -625,6 +625,273 @@ class DemoDataSeeder extends Seeder
                         'updated_at' => $now,
                     ]
                 );
+            }
+        }
+
+        // 19. TIMETABLE ENTRIES (conflict-free demo weekly schedule for Senior 1 & Senior 3)
+        if (
+            $currentAcademicYearId
+            && $thirdTermId
+            && DB::getSchemaBuilder()->hasTable('timetable_periods')
+            && DB::getSchemaBuilder()->hasTable('timetable_entries')
+        ) {
+            $periodIds = DB::table('timetable_periods')->pluck('id', 'name')->map(fn ($id) => (int) $id)->all();
+            $p1 = $periodIds['Period 1'] ?? null;
+            $p2 = $periodIds['Period 2'] ?? null;
+            $p3 = $periodIds['Period 3'] ?? null;
+            $p4 = $periodIds['Period 4'] ?? null;
+            $p5 = $periodIds['Period 5'] ?? null;
+
+            if ($p1 && $p2 && $p3 && $p4 && $p5) {
+                $sampleTimetable = [
+                    // Monday (1)
+                    [$senior1Id, $s1EastId, $mathId, $teacher1Id, $p1, 1, 'Room 101'],
+                    [$senior1Id, $s1WestId, $engId, $teacher2Id, $p1, 1, 'Room 102'],
+                    [$senior1Id, $s1WestId, $mathId, $teacher1Id, $p2, 1, 'Room 102'],
+                    [$senior1Id, $s1EastId, $engId, $teacher2Id, $p2, 1, 'Room 101'],
+                    [$senior3Id, $s3EastId, $phyId, $teacher1Id, $p4, 1, 'Physics Lab'],
+                    [$senior1Id, $s1EastId, $hisId, $teacher2Id, $p4, 1, 'Room 101'],
+                    // Tuesday (2)
+                    [$senior1Id, $s1EastId, $phyId, $teacher1Id, $p1, 2, 'Physics Lab'],
+                    [$senior3Id, $s3EastId, $engId, $teacher2Id, $p1, 2, 'Room 201'],
+                    [$senior3Id, $s3EastId, $mathId, $teacher1Id, $p2, 2, 'Room 201'],
+                    [$senior1Id, $s1WestId, $hisId, $teacher2Id, $p2, 2, 'Room 102'],
+                    [$senior1Id, $s1EastId, $bioId, $teacher1Id, $p5, 2, 'Biology Lab'],
+                    [$senior1Id, $s1WestId, $geoId, $teacher2Id, $p5, 2, 'Room 102'],
+                    // Wednesday (3)
+                    [$senior3Id, $s3EastId, $chmId, $teacher1Id, $p1, 3, 'Chemistry Lab'],
+                    [$senior1Id, $s1EastId, $geoId, $teacher2Id, $p1, 3, 'Room 101'],
+                    [$senior1Id, $s1EastId, $chmId, $teacher1Id, $p3, 3, 'Chemistry Lab'],
+                    [$senior3Id, $s3EastId, $hisId, $teacher2Id, $p3, 3, 'Room 201'],
+                    // Thursday (4)
+                    [$senior1Id, $s1WestId, $phyId, $teacher1Id, $p1, 4, 'Physics Lab'],
+                    [$senior1Id, $s1EastId, $engId, $teacher2Id, $p1, 4, 'Room 101'],
+                    [$senior1Id, $s1EastId, $mathId, $teacher1Id, $p2, 4, 'Room 101'],
+                    [$senior3Id, $s3EastId, $geoId, $teacher2Id, $p2, 4, 'Room 201'],
+                    // Friday (5)
+                    [$senior3Id, $s3EastId, $bioId, $teacher1Id, $p1, 5, 'Biology Lab'],
+                    [$senior1Id, $s1WestId, $engId, $teacher2Id, $p1, 5, 'Room 102'],
+                    [$senior1Id, $s1WestId, $bioId, $teacher1Id, $p3, 5, 'Biology Lab'],
+                    [$senior1Id, $s1EastId, $hisId, $teacher2Id, $p3, 5, 'Room 101'],
+                ];
+
+                foreach ($sampleTimetable as [$classId, $streamId, $subId, $tId, $periodId, $dayOfWeek, $room]) {
+                    DB::table('timetable_entries')->updateOrInsert(
+                        [
+                            'academic_year_id' => $currentAcademicYearId,
+                            'academic_term_id' => $thirdTermId,
+                            'school_class_id' => $classId,
+                            'stream_id' => $streamId,
+                            'period_id' => $periodId,
+                            'day_of_week' => $dayOfWeek,
+                        ],
+                        [
+                            'subject_id' => $subId,
+                            'teacher_id' => $tId,
+                            'room' => $room,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]
+                    );
+                }
+            }
+        }
+
+        // 20. EMPLOYEES (school-wide employee HR directory, not system users)
+        if (DB::getSchemaBuilder()->hasTable('employees')) {
+            $sampleEmployees = [
+                [
+                    'employee_number' => 'EMP-2026-0001',
+                    'first_name' => 'John',
+                    'middle_name' => 'Bosco',
+                    'last_name' => 'Ssemwogerere',
+                    'gender' => 'male',
+                    'date_of_birth' => '1983-03-14',
+                    'national_id' => 'CM83014102938A',
+                    'nationality' => 'Ugandan',
+                    'marital_status' => 'married',
+                    'phone' => '+256772110001',
+                    'email' => 'john.ssemwogerere@example.com',
+                    'address' => 'Plot 4 Ntinda Road',
+                    'emergency_contact_name' => 'Rose Ssemwogerere',
+                    'emergency_contact_phone' => '+256772110099',
+                    'emergency_contact_relationship' => 'Spouse',
+                    'tin' => '1004521890',
+                    'employee_type' => 'security',
+                    'department' => 'Security & Safety',
+                    'job_title' => 'Head Security Guard',
+                    'qualification' => 'Security Operations Certificate',
+                    'employment_type' => 'full_time',
+                    'salary' => '650000.00',
+                    'salary_currency' => 'UGX',
+                    'pay_frequency' => 'monthly',
+                    'bank_name' => 'Stanbic Bank',
+                    'bank_account_number' => '9030011223344',
+                    'hire_date' => '2023-01-15',
+                    'status' => 'active',
+                    'notes' => 'Day shift supervisor at the main school gate.',
+                ],
+                [
+                    'employee_number' => 'EMP-2026-0002',
+                    'first_name' => 'Prossy',
+                    'middle_name' => null,
+                    'last_name' => 'Nakato',
+                    'gender' => 'female',
+                    'date_of_birth' => '1990-07-22',
+                    'national_id' => 'CF90022104451K',
+                    'nationality' => 'Ugandan',
+                    'marital_status' => 'single',
+                    'phone' => '+256701220002',
+                    'email' => 'prossy.nakato@example.com',
+                    'address' => '19 Bukoto Street',
+                    'emergency_contact_name' => 'Florence Nalwoga',
+                    'emergency_contact_phone' => '+256701220088',
+                    'emergency_contact_relationship' => 'Sister',
+                    'tin' => '1009834122',
+                    'employee_type' => 'librarian',
+                    'department' => 'Library',
+                    'job_title' => 'Chief School Librarian',
+                    'qualification' => 'B.Sc Library & Information Science',
+                    'employment_type' => 'full_time',
+                    'salary' => '1200000.00',
+                    'salary_currency' => 'UGX',
+                    'pay_frequency' => 'monthly',
+                    'bank_name' => 'Centenary Bank',
+                    'bank_account_number' => '3100044556677',
+                    'hire_date' => '2024-02-01',
+                    'status' => 'active',
+                    'notes' => 'Manages textbook catalog and reading room.',
+                ],
+                [
+                    'employee_number' => 'EMP-2026-0003',
+                    'first_name' => 'Robert',
+                    'middle_name' => null,
+                    'last_name' => 'Musoke',
+                    'gender' => 'male',
+                    'date_of_birth' => '1980-11-09',
+                    'national_id' => 'CM80009107721G',
+                    'nationality' => 'Ugandan',
+                    'marital_status' => 'married',
+                    'phone' => '+256782330003',
+                    'email' => null,
+                    'address' => 'Kyaliwajjala Zone B',
+                    'emergency_contact_name' => 'Jane Musoke',
+                    'emergency_contact_phone' => '+256782330077',
+                    'emergency_contact_relationship' => 'Spouse',
+                    'tin' => null,
+                    'employee_type' => 'driver',
+                    'department' => 'Transport',
+                    'job_title' => 'Senior School Bus Driver',
+                    'qualification' => 'Class CH Commercial Driving Permit',
+                    'employment_type' => 'full_time',
+                    'salary' => '850000.00',
+                    'salary_currency' => 'UGX',
+                    'pay_frequency' => 'monthly',
+                    'bank_name' => 'DFCU Bank',
+                    'bank_account_number' => '0102003344556',
+                    'hire_date' => '2022-08-10',
+                    'status' => 'active',
+                    'notes' => 'Assigned to School Bus Route A.',
+                ],
+                [
+                    'employee_number' => 'EMP-2026-0004',
+                    'first_name' => 'Agnes',
+                    'middle_name' => null,
+                    'last_name' => 'Namukasa',
+                    'gender' => 'female',
+                    'date_of_birth' => '1992-05-30',
+                    'national_id' => 'CF92030109912M',
+                    'nationality' => 'Ugandan',
+                    'marital_status' => 'married',
+                    'phone' => '+256752440004',
+                    'email' => 'agnes.namukasa@example.com',
+                    'address' => '8 Kisaasi Close',
+                    'emergency_contact_name' => 'Samuel Lubega',
+                    'emergency_contact_phone' => '+256752440066',
+                    'emergency_contact_relationship' => 'Husband',
+                    'tin' => '1012349876',
+                    'employee_type' => 'nurse',
+                    'department' => 'Health & Welfare',
+                    'job_title' => 'School Sickbay Nurse',
+                    'qualification' => 'Diploma in Comprehensive Nursing',
+                    'employment_type' => 'part_time',
+                    'salary' => '750000.00',
+                    'salary_currency' => 'UGX',
+                    'pay_frequency' => 'monthly',
+                    'bank_name' => 'Absa Bank',
+                    'bank_account_number' => '6005544332',
+                    'hire_date' => '2025-01-20',
+                    'status' => 'active',
+                    'notes' => 'Works Monday, Wednesday, and Friday shifts.',
+                ],
+                [
+                    'employee_number' => 'EMP-2026-0005',
+                    'first_name' => 'Moses',
+                    'middle_name' => null,
+                    'last_name' => 'Opio',
+                    'gender' => 'male',
+                    'date_of_birth' => '1995-09-12',
+                    'national_id' => null,
+                    'nationality' => 'Ugandan',
+                    'marital_status' => 'single',
+                    'phone' => '+256704550005',
+                    'email' => null,
+                    'address' => 'Bweyogerere Central',
+                    'emergency_contact_name' => 'Grace Akello',
+                    'emergency_contact_phone' => '+256704550055',
+                    'emergency_contact_relationship' => 'Mother',
+                    'tin' => null,
+                    'employee_type' => 'cleaner',
+                    'department' => 'Facilities & Hygiene',
+                    'job_title' => 'Compound & Classroom Attendant',
+                    'qualification' => 'UCE Certificate',
+                    'employment_type' => 'part_time',
+                    'salary' => '450000.00',
+                    'salary_currency' => 'UGX',
+                    'pay_frequency' => 'monthly',
+                    'bank_name' => null,
+                    'bank_account_number' => null,
+                    'hire_date' => '2025-05-05',
+                    'status' => 'active',
+                    'notes' => 'Morning sanitation schedule.',
+                ],
+                [
+                    'employee_number' => 'EMP-2026-0006',
+                    'first_name' => 'Beatrice',
+                    'middle_name' => null,
+                    'last_name' => 'Nabirye',
+                    'gender' => 'female',
+                    'date_of_birth' => '1986-12-03',
+                    'national_id' => 'CF86003105523T',
+                    'nationality' => 'Ugandan',
+                    'marital_status' => 'married',
+                    'phone' => '+256775660006',
+                    'email' => null,
+                    'address' => 'Kira Municipality',
+                    'emergency_contact_name' => 'Patrick Waiswa',
+                    'emergency_contact_phone' => '+256775660044',
+                    'emergency_contact_relationship' => 'Brother',
+                    'tin' => null,
+                    'employee_type' => 'catering',
+                    'department' => 'Catering',
+                    'job_title' => 'Head Cook',
+                    'qualification' => 'Certificate in Institutional Catering',
+                    'employment_type' => 'full_time',
+                    'salary' => '600000.00',
+                    'salary_currency' => 'UGX',
+                    'pay_frequency' => 'monthly',
+                    'bank_name' => 'Centenary Bank',
+                    'bank_account_number' => '3100099887766',
+                    'hire_date' => '2023-09-01',
+                    'status' => 'active',
+                    'notes' => 'Supervises school dining hall meal preparation.',
+                ],
+            ];
+
+            foreach ($sampleEmployees as $emp) {
+                $empNo = $emp['employee_number'];
+                unset($emp['employee_number']);
+                $this->upsertByKey('employees', ['employee_number' => $empNo], $emp, $now);
             }
         }
     }

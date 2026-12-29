@@ -83,7 +83,7 @@ class PaymentController extends Controller
 
         return $this->successResponse([
             'school_name' => config('app.name'),
-            'currency' => (string) env('SMS_CURRENCY', 'USD'),
+            'currency' => (string) env('SMS_CURRENCY', 'UGX'),
             'receipt_number' => $payment->receipt_number,
             'payment_date' => $payment->payment_date?->toDateString(),
             'student' => [

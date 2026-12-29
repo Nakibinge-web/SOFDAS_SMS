@@ -7,12 +7,14 @@ import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { StudentsPage } from '../pages/students/StudentsPage';
 import { StaffPage } from '../pages/staff/StaffPage';
+import { EmployeesPage } from '../pages/employees/EmployeesPage';
 import { AttendancePage } from '../pages/attendance/AttendancePage';
 import { SubjectsPage } from '../pages/subjects/SubjectsPage';
 import { ClassesPage } from '../pages/classes/ClassesPage';
 import { AcademicYearsPage } from '../pages/academics/AcademicYearsPage';
 import { ExaminationsPage } from '../pages/examinations/ExaminationsPage';
 import { GradingSystemPage } from '../pages/grading/GradingSystemPage';
+import { TimetablesPage } from '../pages/timetables/TimetablesPage';
 import { AdmissionsPage } from '../pages/admissions/AdmissionsPage';
 import { AdmissionPortalPage } from '../pages/portal/AdmissionPortalPage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
@@ -46,6 +48,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={['staff.view', 'teachers.view']}>
               <StaffPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/employees"
+          element={
+            <ProtectedRoute permissions={['employees.view', 'staff.view']}>
+              <EmployeesPage />
             </ProtectedRoute>
           }
         />
@@ -94,6 +104,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={['grading.view', 'academic.view', 'classes.view']}>
               <GradingSystemPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/timetables"
+          element={
+            <ProtectedRoute permissions={['timetables.view', 'academic.view']}>
+              <TimetablesPage />
             </ProtectedRoute>
           }
         />

@@ -42,6 +42,7 @@ export interface User {
   roles: Role[];
   permissions: string[];
   staff_id?: number | null;
+  teacher_id?: number | null;
   student_id?: number | null;
   created_at?: string;
 }
@@ -532,6 +533,176 @@ export interface Admission {
   processed_by?: number | null;
   processed_by_name?: string | null;
   created_at?: string;
+}
+
+export interface Employee {
+  id: number;
+  employee_number: string;
+  first_name: string;
+  middle_name?: string | null;
+  last_name: string;
+  full_name: string;
+  gender?: 'male' | 'female' | 'other' | string | null;
+  date_of_birth?: string | null;
+  national_id?: string | null;
+  nationality?: string | null;
+  marital_status?: 'single' | 'married' | 'divorced' | 'widowed' | string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  emergency_contact_relationship?: string | null;
+  tin?: string | null;
+  employee_type: string;
+  employee_type_label: string;
+  department?: string | null;
+  job_title?: string | null;
+  qualification?: string | null;
+  employment_type: 'full_time' | 'part_time';
+  employment_type_label: string;
+  salary: string;
+  salary_currency: string;
+  pay_frequency: 'monthly' | 'biweekly' | 'weekly' | 'hourly' | string;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  hire_date?: string | null;
+  status: 'active' | 'on_leave' | 'suspended' | 'terminated' | 'inactive';
+  notes?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface EmployeeSummary {
+  total_employees: number;
+  active_employees: number;
+  inactive_employees: number;
+  full_time_count: number;
+  part_time_count: number;
+  with_tin_count: number;
+  without_tin_count: number;
+  total_payroll: string;
+  average_salary: string;
+  by_type: Array<{
+    employee_type: string;
+    label: string;
+    count: number;
+    total_salary: string;
+  }>;
+  departments: string[];
+  employee_type_options: Array<{ value: string; label: string }>;
+}
+
+export interface TimetableDay {
+  id: number;
+  day_of_week: number;
+  name: string;
+  short_name: string;
+  is_active: boolean;
+  sort_order: number;
+  entries_count?: number;
+}
+
+export interface TimetablePeriod {
+  id: number;
+  name: string;
+  start_time: string;
+  end_time: string;
+  sort_order: number;
+  is_break: boolean;
+  duration_minutes?: number;
+  entries_count?: number;
+}
+
+export interface TimetableEntry {
+  id: number;
+  academic_year_id: number;
+  academic_year_name?: string | null;
+  academic_term_id?: number | null;
+  academic_term_name?: string | null;
+  school_class_id: number;
+  class_name?: string | null;
+  class_code?: string | null;
+  stream_id?: number | null;
+  stream_name?: string | null;
+  subject_id: number;
+  subject_name?: string | null;
+  subject_code?: string | null;
+  subject_department?: string | null;
+  teacher_id: number;
+  teacher_name?: string | null;
+  teacher_employee_number?: string | null;
+  period_id: number;
+  period_name?: string | null;
+  period_sort_order?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  duration_minutes?: number;
+  day_of_week: number;
+  day_name: string;
+  day_short_name?: string;
+  room?: string | null;
+  notes?: string | null;
+}
+
+export interface TimetableSummary {
+  total_lessons: number;
+  subjects_count: number;
+  teachers_count: number;
+  classes_count: number;
+  total_minutes: number;
+  weekly_hours: number;
+}
+
+export interface TimetableConfigResponse {
+  days: TimetableDay[];
+  active_days: TimetableDay[];
+  periods: TimetablePeriod[];
+  current_academic_year: Pick<AcademicYear, 'id' | 'name' | 'start_date' | 'end_date' | 'is_current'> | null;
+  current_term: Pick<AcademicTerm, 'id' | 'academic_year_id' | 'term_number' | 'name' | 'start_date' | 'end_date' | 'is_current'> | null;
+}
+
+export interface ClassTimetableResponse {
+  class: {
+    id: number;
+    name: string;
+    code: string;
+    streams?: Array<{ id: number; name: string; code?: string | null; room?: string | null }>;
+  };
+  stream: { id: number; name: string; code?: string | null; room?: string | null } | null;
+  days: TimetableDay[];
+  periods: TimetablePeriod[];
+  entries: TimetableEntry[];
+  summary: TimetableSummary;
+}
+
+export interface TeacherTimetableResponse {
+  teacher: {
+    id: number;
+    full_name: string;
+    employee_number: string;
+    department?: string | null;
+    specialization?: string | null;
+    subjects?: Array<{ id: number; name: string; code: string }>;
+    streams?: Array<{ id: number; name: string; class_id: number; class_name?: string | null }>;
+  };
+  days: TimetableDay[];
+  periods: TimetablePeriod[];
+  entries: TimetableEntry[];
+  summary: TimetableSummary;
+}
+
+export interface TimetableConflictItem {
+  field: string;
+  type: 'inactive_day' | 'invalid_period' | 'break_period' | 'stream_mismatch' | 'term_mismatch' | 'class_conflict' | 'teacher_conflict' | string;
+  message: string;
+  conflicting_entry?: TimetableEntry | null;
+}
+
+export interface TimetableConflictCheckResponse {
+  has_conflicts: boolean;
+  conflicts: TimetableConflictItem[];
+  errors: Record<string, string[]>;
 }
 
 export interface DesktopBridge {

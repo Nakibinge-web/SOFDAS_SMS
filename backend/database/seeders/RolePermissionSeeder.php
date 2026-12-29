@@ -32,6 +32,12 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'staff.update', 'module' => 'staff', 'display_name' => 'Update Staff', 'description' => 'Update staff profiles and categories.'],
             ['name' => 'staff.delete', 'module' => 'staff', 'display_name' => 'Delete Staff', 'description' => 'Deactivate or remove staff records.'],
 
+            // Employees (School-wide HR directory, non-system users)
+            ['name' => 'employees.view', 'module' => 'employees', 'display_name' => 'View Employees', 'description' => 'View school-wide employee directory and compensation info.'],
+            ['name' => 'employees.create', 'module' => 'employees', 'display_name' => 'Create Employees', 'description' => 'Register new school employees without system user accounts.'],
+            ['name' => 'employees.update', 'module' => 'employees', 'display_name' => 'Update Employees', 'description' => 'Update employee personal info, TIN, type, salary, and status.'],
+            ['name' => 'employees.delete', 'module' => 'employees', 'display_name' => 'Delete Employees', 'description' => 'Remove employee records from the school directory.'],
+
             // Teachers
             ['name' => 'teachers.view', 'module' => 'teachers', 'display_name' => 'View Teachers', 'description' => 'View teacher profiles and assignments.'],
             ['name' => 'teachers.create', 'module' => 'teachers', 'display_name' => 'Create Teachers', 'description' => 'Register new teachers.'],
@@ -73,6 +79,10 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'attendance.view', 'module' => 'attendance', 'display_name' => 'View Attendance', 'description' => 'View user attendance records.'],
             ['name' => 'attendance.record', 'module' => 'attendance', 'display_name' => 'Record Attendance', 'description' => 'Mark and update daily attendance.'],
             ['name' => 'attendance.report', 'module' => 'attendance', 'display_name' => 'View Attendance Reports', 'description' => 'Access attendance summaries and reports.'],
+
+            // Timetables
+            ['name' => 'timetables.view', 'module' => 'timetables', 'display_name' => 'View Timetables', 'description' => 'View class and teacher timetables, school days, and period schedules.'],
+            ['name' => 'timetables.manage', 'module' => 'timetables', 'display_name' => 'Manage Timetables', 'description' => 'Define school days and periods, create class timetables, and assign subjects and teachers.'],
         ];
 
         $permissionMap = [];
@@ -128,6 +138,7 @@ class RolePermissionSeeder extends Seeder
                     'fees.manage',
                     'fees.collect',
                     'fees.report',
+                    'employees.view',
                 ],
             ],
             'teacher' => [
@@ -148,6 +159,7 @@ class RolePermissionSeeder extends Seeder
                     'attendance.view',
                     'attendance.record',
                     'attendance.report',
+                    'timetables.view',
                 ],
             ],
             'student' => [
@@ -165,6 +177,7 @@ class RolePermissionSeeder extends Seeder
                     'subjects.view',
                     'fees.view',
                     'attendance.view',
+                    'timetables.view',
                 ],
             ],
             'class_teacher' => [
@@ -187,6 +200,7 @@ class RolePermissionSeeder extends Seeder
                     'attendance.view',
                     'attendance.record',
                     'attendance.report',
+                    'timetables.view',
                 ],
             ],
         ];

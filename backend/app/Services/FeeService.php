@@ -242,7 +242,7 @@ class FeeService
         }
 
         return [
-            'currency' => (string) env('SMS_CURRENCY', 'USD'),
+            'currency' => (string) env('SMS_CURRENCY', 'UGX'),
             'summary' => [
                 'total_billed' => $totalBilled,
                 'total_discounts' => $totalDiscounts,
