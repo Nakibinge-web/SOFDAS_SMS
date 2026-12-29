@@ -181,7 +181,7 @@ Open a **new terminal** for each frontend you want to run.
    npm run dev
    ```
 
-4. Open **`http://localhost:5173`** in your browser.
+4. Open **`http://localhost:5173`** on your PC (or **`http://<YOUR_PC_IP>:5173`** from another device on the same network — the app automatically resolves `localhost` in `VITE_API_URL` to the PC's address).
 
 Other useful `web/` scripts:
 - `npm run build` — Type-check and create production bundle in `web/dist/`
@@ -241,27 +241,19 @@ Built with React Native, Expo Router, and `expo-secure-store`.
    cp .env.example .env
    ```
 
-2. Configure `mobile/.env` based on where you are running the app:
-
-   | Target | `EXPO_PUBLIC_API_URL` Value |
-   |---|---|
-   | **Android Emulator** | `http://10.0.2.2:8000/api/v1` |
-   | **iOS Simulator (macOS)** | `http://localhost:8000/api/v1` |
-   | **Physical Phone (Expo Go on same Wi-Fi)** | `http://<YOUR_COMPUTER_LAN_IP>:8000/api/v1` (e.g., `http://192.168.1.50:8000/api/v1`) |
-
-   Example `mobile/.env`:
+2. Confirm `mobile/.env` uses the portable `localhost` API URL (no hardcoded LAN IP needed):
 
    ```env
-   EXPO_PUBLIC_API_URL=http://10.0.2.2:8000/api/v1
+   EXPO_PUBLIC_API_URL=http://localhost:8000/api/v1
    EXPO_PUBLIC_APP_NAME="School Management System"
    ```
 
-   > **Finding your LAN IP for a physical phone:**
-   > - Windows: run `ipconfig` and look for **IPv4 Address**
-   > - macOS: run `ipconfig getifaddr en0`
-   > - Linux: run `hostname -I`
-   >
-   > Make sure the backend was started with `php artisan serve --host=0.0.0.0 --port=8000` and that port `8000` is allowed through your computer's firewall.
+   In development mode, the mobile API client automatically resolves `localhost` to the right host for whoever is running it:
+   - **Physical Phone (Expo Go on same Wi-Fi):** automatically adopts your PC's live LAN IP from Expo Metro
+   - **Android Emulator:** automatically maps `localhost` to `10.0.2.2`
+   - **iOS Simulator / Web:** uses `localhost` (or the host PC's address when opened over LAN)
+
+   > Make sure the backend is started with `php artisan serve --host=0.0.0.0 --port=8000` and that port `8000` is allowed through your computer's firewall.
 
 3. Start the mobile app:
 

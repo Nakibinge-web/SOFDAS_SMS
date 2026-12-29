@@ -894,6 +894,200 @@ class DemoDataSeeder extends Seeder
                 $this->upsertByKey('employees', ['employee_number' => $empNo], $emp, $now);
             }
         }
+
+        // 21. BIOMETRIC_DATA (BLOB storage linked to students & teaching/non-teaching staff)
+        if (DB::getSchemaBuilder()->hasTable('biometric_data')) {
+            $staffByNumber = DB::table('staff')->pluck('id', 'staff_number')->map(fn ($id) => (int) $id)->all();
+
+            $biometricSeeds = [
+                // Students
+                [
+                    'match' => ['student_id' => $student1Id, 'finger_label' => 'right_thumb'],
+                    'person_type' => 'student',
+                    'student_id' => $student1Id,
+                    'staff_id' => null,
+                    'seed_token' => 'ISO19794-2::SMS-2026-0001::RIGHT_THUMB::DANIEL_MUKASA',
+                    'device_id' => 'MAIN-GATE-FP01',
+                    'device_user_code' => 'FP-STU-0001',
+                    'quality_score' => 96,
+                    'notes' => 'Enrolled at student intake desk.',
+                ],
+                [
+                    'match' => ['student_id' => $student2Id, 'finger_label' => 'right_thumb'],
+                    'person_type' => 'student',
+                    'student_id' => $student2Id,
+                    'staff_id' => null,
+                    'seed_token' => 'ISO19794-2::SMS-2026-0002::RIGHT_THUMB::FAITH_MUKASA',
+                    'device_id' => 'MAIN-GATE-FP01',
+                    'device_user_code' => 'FP-STU-0002',
+                    'quality_score' => 94,
+                    'notes' => 'Enrolled at student intake desk.',
+                ],
+                // Teaching Staff
+                [
+                    'match' => ['staff_id' => $staffByNumber['STF-2026-0003'] ?? null, 'finger_label' => 'right_thumb'],
+                    'person_type' => 'staff',
+                    'student_id' => null,
+                    'staff_id' => $staffByNumber['STF-2026-0003'] ?? null,
+                    'seed_token' => 'ISO19794-2::STF-2026-0003::RIGHT_THUMB::DAVID_KATO',
+                    'device_id' => 'STAFF-ROOM-FP02',
+                    'device_user_code' => 'FP-STF-0003',
+                    'quality_score' => 98,
+                    'notes' => 'Teaching staff right thumb.',
+                ],
+                // Non-Teaching Staff (Bursar & Principal)
+                [
+                    'match' => ['staff_id' => $staffByNumber['STF-2026-0002'] ?? null, 'finger_label' => 'right_thumb'],
+                    'person_type' => 'staff',
+                    'student_id' => null,
+                    'staff_id' => $staffByNumber['STF-2026-0002'] ?? null,
+                    'seed_token' => 'ISO19794-2::STF-2026-0002::RIGHT_THUMB::SAMUEL_OSEI',
+                    'device_id' => 'ADMIN-BLOCK-FP03',
+                    'device_user_code' => 'FP-STF-0002',
+                    'quality_score' => 95,
+                    'notes' => 'Non-teaching staff right thumb.',
+                ],
+            ];
+
+            foreach ($biometricSeeds as $seed) {
+                if ($seed['person_type'] === 'staff' && empty($seed['staff_id'])) {
+                    continue;
+                }
+                // Deterministic binary fingerprint template payload stored as raw BLOB
+                $rawBlob = "FMR\x00 20\x00".hash('sha512', $seed['seed_token'], true).hash('sha256', $seed['seed_token'].':MINUTIAE', true);
+                $hash = hash('sha256', $rawBlob);
+
+                $existing = DB::table('biometric_data')->where($seed['match'])->first();
+                if (! $existing) {
+                    DB::table('biometric_data')->insert([
+                        'student_id' => $seed['student_id'],
+                        'staff_id' => $seed['staff_id'],
+                        'person_type' => $seed['person_type'],
+                        'finger_label' => $seed['match']['finger_label'],
+                        'template_blob' => $rawBlob,
+                        'template_hash' => $hash,
+                        'template_mime' => 'application/octet-stream',
+                        'template_size' => strlen($rawBlob),
+                        'device_id' => $seed['device_id'],
+                        'device_user_code' => $seed['device_user_code'],
+                        'quality_score' => $seed['quality_score'],
+                        'status' => 'active',
+                        'enrolled_by' => $schoolAdminId,
+                        'enrolled_at' => $now,
+                        'notes' => $seed['notes'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            }
+        }
+
+        // 22. ACADEMIC CALENDAR EVENTS (monthly school activities & special events)
+        if (DB::getSchemaBuilder()->hasTable('academic_calendar_events')) {
+            $monthStart = $now->copy()->startOfMonth();
+            $nextMonth = $now->copy()->addMonthNoOverflow()->startOfMonth();
+
+            $calendarSeeds = [
+                [
+                    'title' => 'End of Term Report Card Issuance',
+                    'description' => 'Class teachers distribute signed end-of-term report cards and discuss academic progress with parents.',
+                    'event_date' => $monthStart->copy()->day(min(12, $monthStart->daysInMonth))->toDateString(),
+                    'end_date' => null,
+                    'start_time' => '08:30:00',
+                    'end_time' => '13:00:00',
+                    'is_all_day' => false,
+                    'event_type' => 'academic',
+                    'color' => 'indigo',
+                    'location' => 'All Classrooms & Main Hall',
+                    'audience' => 'parents',
+                    'is_school_closed' => false,
+                ],
+                [
+                    'title' => 'Annual Speech & Prize-Giving Day',
+                    'description' => 'Celebration of top-performing students, sports champions, and prefect leadership handover.',
+                    'event_date' => $monthStart->copy()->day(min(18, $monthStart->daysInMonth))->toDateString(),
+                    'end_date' => null,
+                    'start_time' => '09:00:00',
+                    'end_time' => '15:30:00',
+                    'is_all_day' => false,
+                    'event_type' => 'special_event',
+                    'color' => 'emerald',
+                    'location' => 'School Auditorium',
+                    'audience' => 'all',
+                    'is_school_closed' => false,
+                ],
+                [
+                    'title' => 'Inter-House Sports & Athletics Gala',
+                    'description' => 'Two-day athletics, football, netball, and track events across all school houses.',
+                    'event_date' => $monthStart->copy()->day(min(21, $monthStart->daysInMonth))->toDateString(),
+                    'end_date' => $monthStart->copy()->day(min(22, $monthStart->daysInMonth))->toDateString(),
+                    'start_time' => null,
+                    'end_time' => null,
+                    'is_all_day' => true,
+                    'event_type' => 'sports',
+                    'color' => 'amber',
+                    'location' => 'Main Sports Grounds',
+                    'audience' => 'students',
+                    'is_school_closed' => false,
+                ],
+                [
+                    'title' => 'Festive Holiday Break',
+                    'description' => 'School closed for the festive holiday period.',
+                    'event_date' => $monthStart->copy()->day(min(25, $monthStart->daysInMonth))->toDateString(),
+                    'end_date' => $monthStart->copy()->day(min(26, $monthStart->daysInMonth))->toDateString(),
+                    'start_time' => null,
+                    'end_time' => null,
+                    'is_all_day' => true,
+                    'event_type' => 'holiday',
+                    'color' => 'rose',
+                    'location' => 'Campus Closed',
+                    'audience' => 'all',
+                    'is_school_closed' => true,
+                ],
+                [
+                    'title' => 'Academic Planning & Curriculum Review Meeting',
+                    'description' => 'Heads of Department and teaching staff finalize schemes of work and timetables for the new term.',
+                    'event_date' => $today,
+                    'end_date' => null,
+                    'start_time' => '10:00:00',
+                    'end_time' => '12:30:00',
+                    'is_all_day' => false,
+                    'event_type' => 'meeting',
+                    'color' => 'violet',
+                    'location' => 'Staff Boardroom',
+                    'audience' => 'teachers',
+                    'is_school_closed' => false,
+                ],
+                [
+                    'title' => 'New Term Student Registration Deadline',
+                    'description' => 'Final day for continuing and newly admitted students to complete term registration.',
+                    'event_date' => $nextMonth->copy()->day(10)->toDateString(),
+                    'end_date' => null,
+                    'start_time' => '08:00:00',
+                    'end_time' => '17:00:00',
+                    'is_all_day' => false,
+                    'event_type' => 'deadline',
+                    'color' => 'blue',
+                    'location' => 'Registrar Office',
+                    'audience' => 'all',
+                    'is_school_closed' => false,
+                ],
+            ];
+
+            foreach ($calendarSeeds as $ev) {
+                $this->upsertByKey(
+                    'academic_calendar_events',
+                    ['title' => $ev['title'], 'event_date' => $ev['event_date']],
+                    array_merge($ev, [
+                        'academic_year_id' => $currentAcademicYearId,
+                        'academic_term_id' => $thirdTermId,
+                        'created_by' => $schoolAdminId,
+                        'updated_by' => $schoolAdminId,
+                    ]),
+                    $now
+                );
+            }
+        }
     }
 
     /**

@@ -31,6 +31,7 @@ function AuthGate() {
       <Stack.Screen name="students" options={{ headerShown: true, title: 'Students' }} />
       <Stack.Screen name="employees" options={{ headerShown: true, title: 'Employees' }} />
       <Stack.Screen name="timetable" options={{ headerShown: true, title: 'Timetable' }} />
+      <Stack.Screen name="calendar" options={{ headerShown: true, title: 'Academic Calendar' }} />
       <Stack.Screen name="profile" options={{ headerShown: true, title: 'Profile & Security' }} />
     </Stack>
   );

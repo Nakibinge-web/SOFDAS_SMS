@@ -90,11 +90,19 @@ export default function AttendanceScreen() {
         renderItem={({ item }) => (
           <Card>
             <View style={styles.rowBetween}>
-              <View>
-                <Text style={styles.name}>{(item as any).user_name || item.student_name}</Text>
-                <Text style={styles.meta}>{item.class_name || 'General'} • {item.attendance_date} ({item.session})</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>{item.person_name || item.user_name || item.student_name}</Text>
+                <Text style={styles.meta}>
+                  {item.class_name || 'Staff / General'} • {item.attendance_date} ({item.session})
+                </Text>
+                {(item.check_in_time || item.check_out_time) && (
+                  <Text style={styles.meta}>
+                    In: {item.check_in_time?.slice(0, 5) || '—'} • Out: {item.check_out_time?.slice(0, 5) || '—'}
+                    {item.source === 'biometric' ? ' • Fingerprint' : ''}
+                  </Text>
+                )}
               </View>
-              <StatusPill label={item.status} />
+              <StatusPill label={item.biometric_state_label || item.status} />
             </View>
           </Card>
         )}

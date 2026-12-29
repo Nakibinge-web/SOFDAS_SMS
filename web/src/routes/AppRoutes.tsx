@@ -9,9 +9,11 @@ import { StudentsPage } from '../pages/students/StudentsPage';
 import { StaffPage } from '../pages/staff/StaffPage';
 import { EmployeesPage } from '../pages/employees/EmployeesPage';
 import { AttendancePage } from '../pages/attendance/AttendancePage';
+import { BiometricsPortalPage } from '../pages/biometrics/BiometricsPortalPage';
 import { SubjectsPage } from '../pages/subjects/SubjectsPage';
 import { ClassesPage } from '../pages/classes/ClassesPage';
 import { AcademicYearsPage } from '../pages/academics/AcademicYearsPage';
+import { AcademicCalendarPage } from '../pages/calendar/AcademicCalendarPage';
 import { ExaminationsPage } from '../pages/examinations/ExaminationsPage';
 import { GradingSystemPage } from '../pages/grading/GradingSystemPage';
 import { TimetablesPage } from '../pages/timetables/TimetablesPage';
@@ -26,6 +28,16 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/portal/admission" element={<AdmissionPortalPage />} />
+      <Route
+        path="/biometrics"
+        element={
+          <ProtectedRoute permissions={['biometrics.view', 'biometrics.manage', 'attendance.record']}>
+            <BiometricsPortalPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/biometrics-portal" element={<Navigate to="/biometrics" replace />} />
+      <Route path="/portal/biometrics" element={<Navigate to="/biometrics" replace />} />
 
       <Route
         element={
@@ -88,6 +100,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute permissions={['academic.view', 'classes.view']}>
               <AcademicYearsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/academic-calendar"
+          element={
+            <ProtectedRoute permissions={['calendar.view', 'academic.view']}>
+              <AcademicCalendarPage />
             </ProtectedRoute>
           }
         />

@@ -1,11 +1,18 @@
 import { apiClient } from './client';
 import type {
+  AcademicCalendarEvent,
+  AcademicCalendarResponse,
   AcademicStructureOverview,
   AcademicTerm,
   AcademicYear,
   Admission,
   ApiResponse,
   AttendanceRecord,
+  BiometricCandidatesResponse,
+  BiometricLiveBoard,
+  BiometricRecord,
+  BiometricScanResult,
+  BiometricSummary,
   ClassTimetableResponse,
   Employee,
   EmployeeSummary,
@@ -155,6 +162,40 @@ export const attendanceApi = {
     apiClient.put<ApiResponse<AttendanceRecord>>(`/attendance/${id}`, payload),
   studentHistory: (studentId: number) => apiClient.get<ApiResponse<any>>(`/attendance/student/${studentId}`),
   report: (params?: Record<string, any>) => apiClient.get<ApiResponse<any>>('/attendance/report', { params }),
+  biometricLive: (params?: { date?: string }) =>
+    apiClient.get<ApiResponse<BiometricLiveBoard>>('/attendance/biometric/live', { params }),
+  biometricScan: (payload: Record<string, any> | FormData) =>
+    apiClient.post<ApiResponse<BiometricScanResult>>(
+      '/attendance/biometric/scan',
+      payload,
+      payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined,
+    ),
+  resetMidnight: (payload?: { reference_time?: string }) =>
+    apiClient.post<ApiResponse<{ reset_count: number }>>('/attendance/biometric/reset-midnight', payload ?? {}),
+};
+
+export const biometricsApi = {
+  list: (params?: {
+    search?: string;
+    person_type?: string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  }) => apiClient.get<ApiResponse<BiometricRecord[]>>('/biometrics', { params }),
+  summary: () => apiClient.get<ApiResponse<BiometricSummary>>('/biometrics/summary'),
+  candidates: () => apiClient.get<ApiResponse<BiometricCandidatesResponse>>('/biometrics/candidates'),
+  enroll: (payload: Record<string, any> | FormData) =>
+    apiClient.post<ApiResponse<BiometricRecord>>(
+      '/biometrics',
+      payload,
+      payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined,
+    ),
+  get: (id: number) => apiClient.get<ApiResponse<BiometricRecord>>(`/biometrics/${id}`),
+  downloadBlob: (id: number) =>
+    apiClient.get<Blob>(`/biometrics/${id}/blob`, { responseType: 'blob' }),
+  updateStatus: (id: number, payload: { status: 'active' | 'suspended' | 'revoked'; notes?: string }) =>
+    apiClient.patch<ApiResponse<BiometricRecord>>(`/biometrics/${id}/status`, payload),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/biometrics/${id}`),
 };
 
 export const admissionsApi = {
@@ -227,6 +268,29 @@ export const academicTermsApi = {
     apiClient.put<ApiResponse<AcademicTerm>>(`/terms/${id}`, payload),
   setCurrent: (id: number) =>
     apiClient.patch<ApiResponse<AcademicTerm>>(`/terms/${id}/set-current`),
+};
+
+export const academicCalendarApi = {
+  month: (params?: {
+    year?: number;
+    month?: number;
+    date?: string;
+    date_from?: string;
+    date_to?: string;
+    event_type?: string;
+    audience?: string;
+    search?: string;
+    academic_year_id?: number | string;
+    academic_term_id?: number | string;
+  }) => apiClient.get<ApiResponse<AcademicCalendarResponse>>('/academic-calendar', { params }),
+  upcoming: (limit = 10) =>
+    apiClient.get<ApiResponse<AcademicCalendarEvent[]>>('/academic-calendar/upcoming', { params: { limit } }),
+  get: (id: number) => apiClient.get<ApiResponse<AcademicCalendarEvent>>(`/academic-calendar/${id}`),
+  create: (payload: Record<string, any>) =>
+    apiClient.post<ApiResponse<AcademicCalendarEvent>>('/academic-calendar', payload),
+  update: (id: number, payload: Record<string, any>) =>
+    apiClient.put<ApiResponse<AcademicCalendarEvent>>(`/academic-calendar/${id}`, payload),
+  remove: (id: number) => apiClient.delete<ApiResponse<null>>(`/academic-calendar/${id}`),
 };
 
 export const gradingScalesApi = {

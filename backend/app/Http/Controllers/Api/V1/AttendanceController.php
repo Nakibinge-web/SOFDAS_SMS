@@ -9,6 +9,7 @@ use App\Models\Attendance;
 use App\Models\Role;
 use App\Models\Student;
 use App\Services\AttendanceService;
+use App\Services\BiometricAttendanceService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,13 +18,23 @@ class AttendanceController extends Controller
 {
     use ApiResponse;
 
-    public function __construct(private readonly AttendanceService $attendanceService) {}
+    public function __construct(
+        private readonly AttendanceService $attendanceService,
+        private readonly BiometricAttendanceService $biometricService
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
+        // Ensure midnight 12:00 AM reset has closed any open prior-day biometric check-ins
+        $this->biometricService->resetExpiredSessions();
+
         $query = Attendance::query()->with([
             'user.student',
+            'user.staff',
             'user.roles',
+            'student.stream.schoolClass',
+            'staff',
+            'biometricData',
             'stream.schoolClass',
             'subject',
             'recorder',
@@ -31,11 +42,21 @@ class AttendanceController extends Controller
 
         $user = $request->user();
         if ($user->hasRole(Role::STUDENT) && ! $user->isAdmin()) {
-            $query->where('user_id', $user->id);
+            $studentId = $user->student?->id;
+            $query->where(function ($q) use ($user, $studentId) {
+                $q->where('user_id', $user->id);
+                if ($studentId) {
+                    $q->orWhere('student_id', $studentId);
+                }
+            });
         } elseif ($user->hasAnyRole([Role::TEACHER, Role::CLASS_TEACHER]) && ! $user->isAdmin()) {
             $streamIds = $user->teacherStreamIds();
-            $query->where(function ($q) use ($user, $streamIds) {
+            $staffId = $user->staff?->id;
+            $query->where(function ($q) use ($user, $streamIds, $staffId) {
                 $q->where('user_id', $user->id);
+                if ($staffId) {
+                    $q->orWhere('staff_id', $staffId);
+                }
                 if ($streamIds !== []) {
                     $q->orWhereIn('stream_id', $streamIds);
                 }
@@ -65,6 +86,12 @@ class AttendanceController extends Controller
         }
         if ($session = $request->query('session')) {
             $query->where('session', $session);
+        }
+        if ($source = $request->query('source')) {
+            $query->where('source', $source);
+        }
+        if ($biometricState = $request->query('biometric_state')) {
+            $query->where('biometric_state', $biometricState);
         }
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
@@ -119,14 +146,17 @@ class AttendanceController extends Controller
     {
         $this->authorize('view', $student);
 
-        $records = $student->user_id
-            ? Attendance::query()
-                ->with(['user.student', 'user.roles', 'stream.schoolClass', 'subject', 'recorder'])
-                ->where('user_id', $student->user_id)
-                ->orderByDesc('attendance_date')
-                ->limit(100)
-                ->get()
-            : collect();
+        $records = Attendance::query()
+            ->with(['user.student', 'user.roles', 'student.stream.schoolClass', 'staff', 'stream.schoolClass', 'subject', 'recorder', 'biometricData'])
+            ->where(function ($q) use ($student) {
+                $q->where('student_id', $student->id);
+                if ($student->user_id) {
+                    $q->orWhere('user_id', $student->user_id);
+                }
+            })
+            ->orderByDesc('attendance_date')
+            ->limit(100)
+            ->get();
 
         $summary = $this->attendanceService->buildReport(
             [],

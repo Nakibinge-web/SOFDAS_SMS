@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AcademicCalendarController;
 use App\Http\Controllers\Api\V1\AcademicTermController;
 use App\Http\Controllers\Api\V1\AcademicYearController;
 use App\Http\Controllers\Api\V1\AdmissionController;
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BiometricController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\ExaminationController;
 use App\Http\Controllers\Api\V1\ExamResultController;
@@ -159,6 +161,16 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::delete('/{term}', [AcademicTermController::class, 'destroy'])->middleware('permission:academic.manage,classes.manage');
         });
 
+        // Academic Calendar (monthly days & special events CRUD)
+        Route::prefix('academic-calendar')->group(function (): void {
+            Route::get('/upcoming', [AcademicCalendarController::class, 'upcoming'])->middleware('permission:calendar.view,academic.view');
+            Route::get('/', [AcademicCalendarController::class, 'index'])->middleware('permission:calendar.view,academic.view');
+            Route::post('/', [AcademicCalendarController::class, 'store'])->middleware('permission:calendar.manage,academic.manage');
+            Route::get('/{academicCalendarEvent}', [AcademicCalendarController::class, 'show'])->middleware('permission:calendar.view,academic.view');
+            Route::put('/{academicCalendarEvent}', [AcademicCalendarController::class, 'update'])->middleware('permission:calendar.manage,academic.manage');
+            Route::delete('/{academicCalendarEvent}', [AcademicCalendarController::class, 'destroy'])->middleware('permission:calendar.manage,academic.manage');
+        });
+
         // Grading System
         Route::prefix('grading-scales')->group(function (): void {
             Route::get('/', [GradingScaleController::class, 'index'])->middleware('permission:grading.view,academic.view,exams.view,classes.view');
@@ -191,13 +203,28 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::delete('/{subject}', [SubjectController::class, 'destroy'])->middleware('permission:subjects.manage,academic.manage');
         });
 
-        // Attendance
+        // Attendance & Fingerprint Biometric Check-In/Out
         Route::prefix('attendance')->group(function (): void {
+            Route::get('/biometric/live', [BiometricController::class, 'live'])->middleware('permission:attendance.view,biometrics.view');
+            Route::post('/biometric/scan', [BiometricController::class, 'scan'])->middleware('permission:attendance.record,biometrics.manage');
+            Route::post('/biometric/reset-midnight', [BiometricController::class, 'resetMidnight'])->middleware('permission:biometrics.manage,attendance.record');
             Route::get('/', [AttendanceController::class, 'index'])->middleware('permission:attendance.view');
             Route::post('/', [AttendanceController::class, 'store'])->middleware('permission:attendance.record');
             Route::put('/{attendance}', [AttendanceController::class, 'update'])->middleware('permission:attendance.record');
             Route::get('/student/{student}', [AttendanceController::class, 'studentHistory'])->middleware('permission:attendance.view');
             Route::get('/report', [AttendanceController::class, 'report'])->middleware('permission:attendance.report,attendance.view');
+        });
+
+        // Biometrics Record Portal (BLOB storage linked to students & staff)
+        Route::prefix('biometrics')->group(function (): void {
+            Route::get('/summary', [BiometricController::class, 'summary'])->middleware('permission:biometrics.view,attendance.view');
+            Route::get('/candidates', [BiometricController::class, 'candidates'])->middleware('permission:biometrics.view,biometrics.manage,attendance.record');
+            Route::get('/', [BiometricController::class, 'index'])->middleware('permission:biometrics.view,attendance.view');
+            Route::post('/', [BiometricController::class, 'store'])->middleware('permission:biometrics.manage,attendance.record');
+            Route::get('/{biometricData}', [BiometricController::class, 'show'])->middleware('permission:biometrics.view,attendance.view');
+            Route::get('/{biometricData}/blob', [BiometricController::class, 'downloadBlob'])->middleware('permission:biometrics.view,biometrics.manage');
+            Route::patch('/{biometricData}/status', [BiometricController::class, 'updateStatus'])->middleware('permission:biometrics.manage');
+            Route::delete('/{biometricData}', [BiometricController::class, 'destroy'])->middleware('permission:biometrics.manage');
         });
 
         // Fees

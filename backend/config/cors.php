@@ -17,8 +17,11 @@ return [
     'allowed_origins' => $origins,
 
     'allowed_origins_patterns' => [
+        '#^http://(localhost|127\.0\.0\.1)(:\d+)?$#',
         '#^http://192\.168\.\d+\.\d+(:\d+)?$#',
         '#^http://10\.\d+\.\d+\.\d+(:\d+)?$#',
+        '#^http://172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+(:\d+)?$#',
+        '#^http://[a-z0-9-]+\.local(:\d+)?$#i',
     ],
 
     'allowed_headers' => ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With', 'X-Client-Platform'],

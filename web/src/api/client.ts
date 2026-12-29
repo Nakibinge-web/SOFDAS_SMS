@@ -2,7 +2,42 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { tokenStorage } from '../services/tokenStorage';
 import type { ApiResponse } from '../types';
 
-const DEFAULT_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+const CONFIGURED_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+
+/**
+ * Resolves the API base URL dynamically when configured with localhost/127.0.0.1.
+ * If a user opens the web app from another device via the host PC's LAN IP or hostname
+ * (e.g. http://192.168.1.9:5173), localhost is replaced with that active host while
+ * preserving the configured protocol, port, and API path.
+ */
+export function resolveWebApiBaseUrl(
+  configuredUrl = CONFIGURED_API_URL,
+  currentHostname?: string
+): string {
+  const configured = configuredUrl.trim();
+  const match = configured.match(/^(https?:\/\/)([^/:]+)(:\d+)?(\/.*)?$/i);
+  if (!match) return configured;
+
+  const [, protocol, configuredHost, port = '', path = ''] = match;
+  if (configuredHost !== 'localhost' && configuredHost !== '127.0.0.1') {
+    return configured;
+  }
+
+  const activeHost =
+    currentHostname !== undefined
+      ? currentHostname.trim()
+      : typeof window !== 'undefined' && !window.desktopBridge
+        ? window.location?.hostname?.trim() || ''
+        : '';
+
+  if (activeHost && activeHost !== 'localhost' && activeHost !== '127.0.0.1') {
+    return `${protocol}${activeHost}${port}${path}`;
+  }
+
+  return configured;
+}
+
+const DEFAULT_API_URL = resolveWebApiBaseUrl();
 
 let unauthorizedHandler: (() => void) | null = null;
 

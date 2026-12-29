@@ -12,13 +12,17 @@ import { ProfilePage } from '../pages/profile/ProfilePage';
 import { ClassesPage } from '../pages/classes/ClassesPage';
 import { StaffPage } from '../pages/staff/StaffPage';
 import { EmployeesPage } from '../pages/employees/EmployeesPage';
+import { AttendancePage } from '../pages/attendance/AttendancePage';
+import { BiometricsPortalPage } from '../pages/biometrics/BiometricsPortalPage';
 import { AcademicYearsPage } from '../pages/academics/AcademicYearsPage';
+import { AcademicCalendarPage } from '../pages/calendar/AcademicCalendarPage';
 import { ExaminationsPage } from '../pages/examinations/ExaminationsPage';
 import { GradingSystemPage } from '../pages/grading/GradingSystemPage';
 import { TimetablesPage } from '../pages/timetables/TimetablesPage';
 import { ToastProvider } from '../contexts/ToastContext';
 import { AuthProvider } from '../contexts/AuthContext';
 import * as endpoints from '../api/endpoints';
+import { resolveWebApiBaseUrl } from '../api/client';
 
 describe('Web Reusable Components', () => {
   it('renders Badge with semantic tone mapping', () => {
@@ -157,6 +161,7 @@ describe('Authentication Flow', () => {
       '/subjects',
       '/classes',
       '/academic-years',
+      '/academic-calendar',
       '/examinations',
       '/grading',
       '/timetables',
@@ -1583,4 +1588,407 @@ describe('Employees Directory (Non-User HR Module)', () => {
       );
     });
   }, 15000);
+});
+
+describe('Fingerprint Biometric Attendance & Biometrics Record Portal', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  const mockAdmin = () => {
+    localStorage.setItem('sms_auth_token', 'test-token');
+    vi.spyOn(endpoints.authApi, 'me').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          id: 1,
+          name: 'Grace Namono',
+          email: 'admin@sms.local',
+          phone: null,
+          status: 'active',
+          avatar_url: null,
+          last_login_at: null,
+          roles: [{ id: 2, name: 'school_admin', display_name: 'School Admin' }],
+          permissions: ['attendance.view', 'attendance.record', 'biometrics.view', 'biometrics.manage'],
+        },
+      },
+    } as any);
+  };
+
+  it('enrolls a biometric BLOB template in BiometricsPortalPage and records Came In / Gone Out scans on AttendancePage', async () => {
+    mockAdmin();
+
+    const sampleBio = {
+      id: 1,
+      person_type: 'student' as const,
+      person_category: 'student',
+      person_category_label: 'Student',
+      student_id: 1,
+      staff_id: null,
+      person_name: 'Daniel Mukasa',
+      person_identifier: 'SMS-2026-0001',
+      class_name: 'Senior 1',
+      stream_name: 'East',
+      finger_label: 'right_thumb',
+      finger_display_name: 'Right Thumb',
+      template_hash: 'abcdef1234567890abcdef1234567890',
+      template_hash_short: 'abcdef123456',
+      template_mime: 'application/octet-stream',
+      template_size: 128,
+      has_blob: true,
+      device_id: 'MAIN-GATE-FP01',
+      quality_score: 96,
+      status: 'active' as const,
+    };
+
+    vi.spyOn(endpoints.biometricsApi, 'list').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: [sampleBio],
+        meta: { current_page: 1, from: 1, last_page: 1, per_page: 15, to: 1, total: 1 },
+      },
+    } as any);
+
+    vi.spyOn(endpoints.biometricsApi, 'summary').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          today: '2026-12-29',
+          next_reset_at: '2026-12-30T00:00:00Z',
+          total_templates: 1,
+          active_templates: 1,
+          students_enrolled: 1,
+          teaching_staff_enrolled: 0,
+          non_teaching_staff_enrolled: 0,
+          total_blob_bytes: 128,
+          today_came_in: 0,
+          today_gone_out: 0,
+          today_total_scanned: 0,
+          auto_reset_last_midnight: 0,
+        },
+      },
+    } as any);
+
+    vi.spyOn(endpoints.biometricsApi, 'candidates').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          students: [{ id: 1, full_name: 'Daniel Mukasa', admission_number: 'SMS-2026-0001', class_name: 'Senior 1', stream_name: 'East', biometrics_count: 1 }],
+          staff: [{ id: 1, full_name: 'Grace Namono', staff_number: 'STF-2026-0001', staff_category: 'non_teaching', department: 'Administration', biometrics_count: 0 }],
+          finger_labels: [{ value: 'right_thumb', label: 'Right Thumb' }, { value: 'left_thumb', label: 'Left Thumb' }],
+        },
+      },
+    } as any);
+
+    const enrollSpy = vi.spyOn(endpoints.biometricsApi, 'enroll').mockResolvedValue({
+      data: { success: true, message: 'Biometric fingerprint BLOB stored successfully.', data: sampleBio },
+    } as any);
+
+    const user = userEvent.setup();
+
+    const { unmount } = render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/biometrics']}>
+            <BiometricsPortalPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText('Biometrics Record Portal')).toBeInTheDocument();
+    expect(await screen.findByText('Daniel Mukasa')).toBeInTheDocument();
+
+    // Enroll a Non-Teaching Staff thumbprint BLOB
+    await user.click(screen.getByRole('button', { name: /enroll fingerprint/i }));
+    await user.click(await screen.findByRole('button', { name: /staff \(teaching & non-teaching\)/i }));
+    await user.click(screen.getByRole('button', { name: /capture thumbprint/i }));
+    expect(await screen.findByText(/captured 128 bytes binary blob/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /save biometric record/i }));
+    await waitFor(() => {
+      expect(enrollSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          staff_id: 1,
+          finger_label: 'right_thumb',
+        })
+      );
+    });
+
+    unmount();
+
+    // Now test Fingerprint Attendance Terminal (Came In -> Gone Out)
+    vi.spyOn(endpoints.classesApi, 'list').mockResolvedValue({ data: { success: true, message: 'ok', data: [] } } as any);
+    vi.spyOn(endpoints.subjectsApi, 'list').mockResolvedValue({ data: { success: true, message: 'ok', data: [] } } as any);
+    vi.spyOn(endpoints.attendanceApi, 'biometricLive').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          date: '2026-12-29',
+          server_time: '2026-12-29T07:00:00Z',
+          next_reset_at: '2026-12-30T00:00:00Z',
+          counts: { came_in: 1, gone_out: 0, auto_reset: 0, total: 1 },
+          entries: [],
+          recent_logs: [],
+        },
+      },
+    } as any);
+
+    const scanSpy = vi
+      .spyOn(endpoints.attendanceApi, 'biometricScan')
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          message: 'Daniel Mukasa recorded as Came In at 07:00 AM.',
+          data: {
+            action: 'came_in',
+            action_label: 'Came In',
+            message: 'Daniel Mukasa recorded as Came In at 07:00 AM.',
+            attendance_date: '2026-12-29',
+            scanned_at: '2026-12-29T07:00:00Z',
+            resets_at: '2026-12-30T00:00:00Z',
+            reset_previous_day_count: 0,
+            biometric: sampleBio,
+            attendance: {
+              id: 50,
+              attendance_date: '2026-12-29',
+              session: 'full_day',
+              source: 'biometric',
+              check_in_time: '07:00:00',
+              check_out_time: null,
+              status: 'present',
+              biometric_state: 'came_in',
+              biometric_state_label: 'Came In',
+            },
+          },
+        },
+      } as any)
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          message: 'Daniel Mukasa recorded as Gone Out at 04:30 PM.',
+          data: {
+            action: 'gone_out',
+            action_label: 'Gone Out',
+            message: 'Daniel Mukasa recorded as Gone Out at 04:30 PM.',
+            attendance_date: '2026-12-29',
+            scanned_at: '2026-12-29T16:30:00Z',
+            resets_at: '2026-12-30T00:00:00Z',
+            reset_previous_day_count: 0,
+            biometric: sampleBio,
+            attendance: {
+              id: 50,
+              attendance_date: '2026-12-29',
+              session: 'full_day',
+              source: 'biometric',
+              check_in_time: '07:00:00',
+              check_out_time: '16:30:00',
+              status: 'present',
+              biometric_state: 'gone_out',
+              biometric_state_label: 'Gone Out',
+            },
+          },
+        },
+      } as any);
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/attendance']}>
+            <AttendancePage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText(/auto-resets at 12:00 am/i)).toBeInTheDocument();
+    await screen.findByRole('option', { name: /daniel mukasa/i });
+
+    // 1st scan -> Came In
+    await user.click(screen.getByRole('button', { name: /place thumb on scanner/i }));
+    expect(await screen.findByText(/CAME IN — Daniel Mukasa/i)).toBeInTheDocument();
+
+    // 2nd scan before 12:00 AM -> Gone Out
+    await user.click(screen.getByRole('button', { name: /place thumb on scanner/i }));
+    expect(await screen.findByText(/GONE OUT — Daniel Mukasa/i)).toBeInTheDocument();
+    expect(scanSpy).toHaveBeenCalledTimes(2);
+  }, 15000);
+});
+
+describe('Academic Calendar Module', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('displays monthly calendar days and activities and supports add, view, edit, and delete of special events', async () => {
+    localStorage.setItem('sms_auth_token', 'test-token');
+    vi.spyOn(endpoints.authApi, 'me').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          id: 1,
+          name: 'Grace Namono',
+          email: 'admin@sms.local',
+          phone: null,
+          status: 'active',
+          avatar_url: null,
+          last_login_at: null,
+          roles: [{ id: 2, name: 'school_admin', display_name: 'School Admin' }],
+          permissions: ['calendar.view', 'calendar.manage', 'academic.view', 'academic.manage'],
+        },
+      },
+    } as any);
+
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = today.getMonth() + 1;
+    const dStr = `${y}-${String(m).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    const sampleEvent = {
+      id: 101,
+      title: 'Annual Speech Day',
+      description: 'Awards and speeches in the main hall.',
+      event_date: dStr,
+      end_date: null,
+      effective_end_date: dStr,
+      is_multi_day: false,
+      start_time: '09:00:00',
+      end_time: '13:00:00',
+      is_all_day: false,
+      event_type: 'special_event',
+      event_type_label: 'Special Event',
+      color: 'emerald',
+      location: 'Main Hall',
+      audience: 'all',
+      audience_label: 'Whole School',
+      is_school_closed: false,
+      created_by_name: 'Grace Namono',
+    };
+
+    vi.spyOn(endpoints.academicYearsApi, 'list').mockResolvedValue({
+      data: { success: true, message: 'ok', data: [] },
+    } as any);
+
+    vi.spyOn(endpoints.academicCalendarApi, 'month').mockResolvedValue({
+      data: {
+        success: true,
+        message: 'ok',
+        data: {
+          year: y,
+          month: m,
+          month_name: today.toLocaleString('en-US', { month: 'long' }),
+          month_start: `${y}-${String(m).padStart(2, '0')}-01`,
+          month_end: `${y}-${String(m).padStart(2, '0')}-28`,
+          days_in_month: 31,
+          events: [sampleEvent],
+          events_by_date: { [dStr]: [sampleEvent] },
+          summary: {
+            total_events: 1,
+            special_events: 1,
+            holidays: 0,
+            examinations: 0,
+            academic: 0,
+            sports: 0,
+            meetings: 0,
+            deadlines: 0,
+            school_closed_days: 0,
+          },
+        },
+      },
+    } as any);
+
+    const createSpy = vi.spyOn(endpoints.academicCalendarApi, 'create').mockResolvedValue({
+      data: { success: true, message: 'created', data: sampleEvent },
+    } as any);
+    const updateSpy = vi.spyOn(endpoints.academicCalendarApi, 'update').mockResolvedValue({
+      data: { success: true, message: 'updated', data: sampleEvent },
+    } as any);
+    const deleteSpy = vi.spyOn(endpoints.academicCalendarApi, 'remove').mockResolvedValue({
+      data: { success: true, message: 'deleted', data: null },
+    } as any);
+
+    const user = userEvent.setup();
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/academic-calendar']}>
+            <AcademicCalendarPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText('Academic Calendar')).toBeInTheDocument();
+    expect((await screen.findAllByText(/Annual Speech Day/i)).length).toBeGreaterThanOrEqual(1);
+
+    // 1. View event details
+    await user.click(screen.getByRole('button', { name: /view annual speech day/i }));
+    expect(await screen.findByText('Event Details')).toBeInTheDocument();
+    expect(screen.getAllByText('Awards and speeches in the main hall.').length).toBeGreaterThanOrEqual(2);
+    await user.click(screen.getByRole('button', { name: /close dialog/i }));
+
+    // 2. Add a special event
+    await user.click(screen.getByRole('button', { name: /add special event/i }));
+    await user.type(await screen.findByLabelText(/event \/ activity title \*/i), 'Science Exhibition');
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Science Exhibition',
+          event_date: dStr,
+          event_type: 'special_event',
+        })
+      );
+    });
+
+    // 3. Edit existing event
+    await user.click(screen.getByRole('button', { name: /edit annual speech day/i }));
+    const titleInput = await screen.findByLabelText(/event \/ activity title \*/i);
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Annual Speech & Awards Day');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        101,
+        expect.objectContaining({ title: 'Annual Speech & Awards Day' })
+      );
+    });
+
+    // 4. Delete existing event
+    await user.click(screen.getByRole('button', { name: /delete annual speech day/i }));
+    expect(await screen.findByText('Delete Calendar Event')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /delete event/i }));
+    await waitFor(() => {
+      expect(deleteSpy).toHaveBeenCalledWith(101);
+    });
+  }, 15000);
+});
+
+describe('Portable API Base URL Resolution', () => {
+  it('resolves localhost dynamically to the active PC host while preserving port and production URLs', () => {
+    expect(resolveWebApiBaseUrl('http://localhost:8000/api/v1', 'localhost')).toBe(
+      'http://localhost:8000/api/v1'
+    );
+    expect(resolveWebApiBaseUrl('http://localhost:8000/api/v1', '192.168.1.42')).toBe(
+      'http://192.168.1.42:8000/api/v1'
+    );
+    expect(resolveWebApiBaseUrl('http://localhost/api/v1', '10.0.0.15')).toBe(
+      'http://10.0.0.15/api/v1'
+    );
+    expect(resolveWebApiBaseUrl('http://127.0.0.1:8000/api/v1', 'school-pc.local')).toBe(
+      'http://school-pc.local:8000/api/v1'
+    );
+    expect(resolveWebApiBaseUrl('https://api.school.ac.ug/api/v1', '192.168.1.42')).toBe(
+      'https://api.school.ac.ug/api/v1'
+    );
+  });
 });

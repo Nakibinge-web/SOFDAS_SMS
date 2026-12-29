@@ -12,6 +12,9 @@ export default function MoreScreen() {
     ...(hasPermission('timetables.view') || hasPermission('academic.view')
       ? [{ label: 'Timetables', subtitle: 'View class & teacher weekly schedules', icon: 'calendar-outline' as const, route: '/timetable' as const }]
       : []),
+    ...(hasPermission('calendar.view') || hasPermission('academic.view')
+      ? [{ label: 'Academic Calendar', subtitle: 'Monthly school days & special events', icon: 'today-outline' as const, route: '/calendar' as const }]
+      : []),
     ...(hasPermission('students.view')
       ? [{ label: 'Students Directory', subtitle: 'Search & view students', icon: 'people-outline' as const, route: '/students' as const }]
       : []),

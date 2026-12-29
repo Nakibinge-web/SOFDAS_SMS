@@ -15,6 +15,7 @@ export function statusTone(status: string): BadgeTone {
   switch (status?.toLowerCase()) {
     case 'active':
     case 'present':
+    case 'came_in':
     case 'paid':
     case 'published':
     case 'enrolled':
@@ -23,6 +24,8 @@ export function statusTone(status: string): BadgeTone {
       return 'emerald';
     case 'partial':
     case 'late':
+    case 'auto_reset_missed_out':
+    case 'auto_reset':
     case 'ongoing':
     case 'pending':
     case 'under_review':
@@ -32,6 +35,8 @@ export function statusTone(status: string): BadgeTone {
       return 'amber';
     case 'inactive':
     case 'absent':
+    case 'revoked':
+    case 'unmatched':
     case 'unpaid':
     case 'suspended':
     case 'terminated':
@@ -40,12 +45,16 @@ export function statusTone(status: string): BadgeTone {
     case 'f':
       return 'rose';
     case 'excused':
+    case 'gone_out':
+    case 'biometric':
     case 'scheduled':
     case 'completed':
     case 'teaching':
+    case 'teaching_staff':
     case 'full_time':
       return 'blue';
     case 'non_teaching':
+    case 'non_teaching_staff':
     case 'part_time':
       return 'indigo';
     default:

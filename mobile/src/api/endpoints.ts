@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import type {
+  AcademicCalendarResponse,
   ApiResponse,
   AttendanceRecord,
   ClassTimetableResponse,
@@ -54,4 +55,7 @@ export const mobileApi = {
     apiClient.get<ApiResponse<ClassTimetableResponse>>(`/timetables/class/${classId}`, { params }),
   timetableByTeacher: (teacherId: number, params?: Record<string, any>) =>
     apiClient.get<ApiResponse<TeacherTimetableResponse>>(`/timetables/teacher/${teacherId}`, { params }),
+
+  academicCalendar: (params?: { year?: number; month?: number }) =>
+    apiClient.get<ApiResponse<AcademicCalendarResponse>>('/academic-calendar', { params }),
 };

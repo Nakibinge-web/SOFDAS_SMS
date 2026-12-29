@@ -153,6 +153,15 @@ paths:
   /terms:
     get: { summary: List academic terms }
     post: { summary: Create academic term }
+  /academic-calendar:
+    get: { summary: Retrieve monthly academic calendar events grouped by date }
+    post: { summary: Add a special event or activity on a specific calendar date }
+  /academic-calendar/upcoming:
+    get: { summary: List upcoming academic calendar activities }
+  /academic-calendar/{academicCalendarEvent}:
+    get: { summary: View academic calendar event details }
+    put: { summary: Edit academic calendar event }
+    delete: { summary: Delete academic calendar event }
   /classes:
     get: { summary: List classes with streams and subjects }
     post: { summary: Create class }
@@ -166,6 +175,21 @@ paths:
     get: { summary: Individual student attendance history }
   /attendance/report:
     get: { summary: Attendance statistics and class breakdown }
+  /attendance/biometric/live:
+    get: { summary: Live fingerprint check-in/out board and recent scan events (auto-resets at 12:00 AM) }
+  /attendance/biometric/scan:
+    post: { summary: Record fingerprint thumb scan (Came In on first scan, Gone Out on second scan before 12:00 AM) }
+  /attendance/biometric/reset-midnight:
+    post: { summary: Run midnight 12:00 AM reset for unclosed prior-day biometric sessions }
+  /biometrics:
+    get: { summary: List enrolled fingerprint biometric records linked to students and staff }
+    post: { summary: Enroll biometric fingerprint template into biometric_data BLOB storage }
+  /biometrics/summary:
+    get: { summary: Biometrics portal enrollment counts and BLOB storage totals }
+  /biometrics/candidates:
+    get: { summary: Eligible students and teaching/non-teaching staff for biometric enrollment }
+  /biometrics/{biometricData}/blob:
+    get: { summary: Download stored binary biometric BLOB payload }
   /fees/structures:
     get: { summary: List fee structures }
     post: { summary: Create fee structure }

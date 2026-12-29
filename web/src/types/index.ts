@@ -468,11 +468,18 @@ export interface Teacher {
 
 export interface AttendanceRecord {
   id: number;
-  user_id: number;
+  user_id?: number | null;
+  student_id?: number | null;
+  staff_id?: number | null;
+  biometric_data_id?: number | null;
   user_name?: string | null;
+  person_name?: string | null;
+  person_category?: 'student' | 'teaching_staff' | 'non_teaching_staff' | string;
+  person_identifier?: string | null;
   user_email?: string | null;
   user_roles?: string[];
   admission_number?: string | null;
+  staff_number?: string | null;
   stream_id?: number | null;
   stream_name?: string | null;
   class_id?: number | null;
@@ -481,12 +488,123 @@ export interface AttendanceRecord {
   subject_name?: string | null;
   attendance_date: string;
   session: 'full_day' | 'morning' | 'afternoon' | 'lesson';
+  source?: 'manual' | 'biometric';
   check_in_time?: string | null;
   check_out_time?: string | null;
   status: 'present' | 'absent' | 'late' | 'excused';
+  biometric_state?: 'came_in' | 'gone_out' | 'auto_reset_missed_out' | null;
+  biometric_state_label?: string | null;
+  device_id?: string | null;
+  auto_reset_at?: string | null;
   remarks?: string | null;
   recorded_by?: number | null;
   recorded_by_name?: string | null;
+}
+
+export interface BiometricRecord {
+  id: number;
+  person_type: 'student' | 'staff';
+  person_category: 'student' | 'teaching_staff' | 'non_teaching_staff' | string;
+  person_category_label: string;
+  student_id?: number | null;
+  staff_id?: number | null;
+  person_name: string;
+  person_identifier?: string | null;
+  class_name?: string | null;
+  stream_name?: string | null;
+  department?: string | null;
+  designation?: string | null;
+  staff_category?: 'teaching' | 'non_teaching' | null;
+  finger_label: string;
+  finger_display_name: string;
+  template_hash: string;
+  template_hash_short: string;
+  template_mime: string;
+  template_size: number;
+  has_blob: boolean;
+  device_id?: string | null;
+  device_user_code?: string | null;
+  quality_score?: number | null;
+  status: 'active' | 'suspended' | 'revoked';
+  enrolled_by?: number | null;
+  enrolled_by_name?: string | null;
+  enrolled_at?: string | null;
+  last_matched_at?: string | null;
+  notes?: string | null;
+  created_at?: string;
+}
+
+export interface BiometricSummary {
+  today: string;
+  next_reset_at: string;
+  total_templates: number;
+  active_templates: number;
+  students_enrolled: number;
+  teaching_staff_enrolled: number;
+  non_teaching_staff_enrolled: number;
+  total_blob_bytes: number;
+  today_came_in: number;
+  today_gone_out: number;
+  today_total_scanned: number;
+  auto_reset_last_midnight: number;
+}
+
+export interface BiometricCandidatesResponse {
+  students: Array<{
+    id: number;
+    full_name: string;
+    admission_number: string;
+    class_name?: string | null;
+    stream_name?: string | null;
+    biometrics_count: number;
+  }>;
+  staff: Array<{
+    id: number;
+    full_name: string;
+    staff_number: string;
+    staff_category: 'teaching' | 'non_teaching';
+    department?: string | null;
+    designation?: string | null;
+    biometrics_count: number;
+  }>;
+  finger_labels: Array<{ value: string; label: string }>;
+}
+
+export interface BiometricScanResult {
+  action: 'came_in' | 'gone_out';
+  action_label: 'Came In' | 'Gone Out' | string;
+  message: string;
+  attendance_date: string;
+  scanned_at: string;
+  resets_at: string;
+  reset_previous_day_count: number;
+  biometric: BiometricRecord;
+  attendance: AttendanceRecord;
+}
+
+export interface BiometricLiveBoard {
+  date: string;
+  server_time: string;
+  next_reset_at: string;
+  counts: {
+    came_in: number;
+    gone_out: number;
+    auto_reset: number;
+    total: number;
+  };
+  entries: AttendanceRecord[];
+  recent_logs: Array<{
+    id: number;
+    event_type: 'came_in' | 'gone_out' | 'already_gone_out' | 'auto_reset' | 'unmatched' | string;
+    person_name: string;
+    person_identifier?: string | null;
+    person_category?: string | null;
+    finger_label?: string | null;
+    attendance_date?: string | null;
+    scanned_at?: string | null;
+    device_id?: string | null;
+    message?: string | null;
+  }>;
 }
 
 export interface AdmissionDocument {
@@ -591,6 +709,61 @@ export interface EmployeeSummary {
   }>;
   departments: string[];
   employee_type_options: Array<{ value: string; label: string }>;
+}
+
+export interface AcademicCalendarEvent {
+  id: number;
+  academic_year_id?: number | null;
+  academic_year_name?: string | null;
+  academic_term_id?: number | null;
+  academic_term_name?: string | null;
+  title: string;
+  description?: string | null;
+  event_date: string;
+  end_date?: string | null;
+  effective_end_date?: string | null;
+  is_multi_day: boolean;
+  start_time?: string | null;
+  end_time?: string | null;
+  is_all_day: boolean;
+  event_type: 'special_event' | 'academic' | 'examination' | 'holiday' | 'sports' | 'meeting' | 'deadline' | string;
+  event_type_label: string;
+  color: 'blue' | 'emerald' | 'amber' | 'rose' | 'indigo' | 'violet' | 'slate' | string;
+  location?: string | null;
+  audience: 'all' | 'students' | 'teachers' | 'staff' | 'parents' | string;
+  audience_label: string;
+  is_school_closed: boolean;
+  created_by?: number | null;
+  created_by_name?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AcademicCalendarResponse {
+  year: number;
+  month: number;
+  month_name: string;
+  month_start: string;
+  month_end: string;
+  days_in_month: number;
+  events: AcademicCalendarEvent[];
+  events_by_date: Record<string, AcademicCalendarEvent[]>;
+  summary: {
+    total_events: number;
+    special_events: number;
+    holidays: number;
+    examinations: number;
+    academic: number;
+    sports: number;
+    meetings: number;
+    deadlines: number;
+    school_closed_days: number;
+  };
+  options?: {
+    event_types: Array<{ value: string; label: string }>;
+    audiences: Array<{ value: string; label: string }>;
+    colors: string[];
+  };
 }
 
 export interface TimetableDay {

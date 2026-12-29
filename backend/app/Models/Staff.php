@@ -60,6 +60,16 @@ class Staff extends Model
         return $this->hasMany(TimetableEntry::class, 'teacher_id');
     }
 
+    public function biometricData(): HasMany
+    {
+        return $this->hasMany(BiometricData::class, 'staff_id');
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class, 'staff_id');
+    }
+
     public function getFullNameAttribute(): string
     {
         return trim("{$this->first_name} {$this->last_name}");
